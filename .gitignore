@@ -1,0 +1,19 @@
+﻿# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Data: never commit raw or licensed data, or built databases
+data/raw/
+data/external/
+*.duckdb
+*.duckdb.wal
+*.parquet
+
+# Local env and OS
+.env
+.DS_Store
+Thumbs.db
