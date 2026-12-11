@@ -192,7 +192,7 @@ Licence terms (Open Government Licence for ONS and Nomis data) still need confir
 
 - **Cadence:** plan at sprint start, check mid-sprint, review and retrospective at the end (Fridays). Tag a release at each sprint end (`v0.1` after S1, and so on).
 - **Tracking:** one GitHub milestone per sprint (`S1` to `S11`) and one issue per requirement ID. Keep this document's Status columns in step with the issues.
-- **Branching:** one feature branch per issue (for example `feat/fr-01-aps-ingest`), merged into `main` by pull request after self-review and green CI.
+- **Branching:** `main` holds only reviewed, released work; `development` is the integration branch. Each piece of work gets its own branch off `development` (for example `feat/fr-01-aps-ingest`), merged back into `development` by pull request after self-review and green CI. At the end of each sprint, `development` is merged into `main` by pull request and tagged as a release.
 - **Definition of done:** works end to end, has tests where it computes something, has docstrings, is documented, passes CI, and the author can explain it.
 - **Commits:** small, plain-language messages; one logical change each.
 
