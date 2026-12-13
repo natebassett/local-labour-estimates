@@ -14,6 +14,10 @@ dependencies = [
     "requests>=2.34.2",
 ]
 
+[project.scripts]
+# Installing the package creates an `lle` command that calls cli.main().
+lle = "local_labour_estimates.cli:main"
+
 [build-system]
 # Hatchling turns the source code into an installable package (a "wheel").
 requires = ["hatchling"]
