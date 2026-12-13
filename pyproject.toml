@@ -1,0 +1,28 @@
+# Project configuration in the standard Python format (PEP 621).
+# One file describes what the project is, what it needs, and how to build it.
+# Tool settings (linting, tests) are added to this file in later commits.
+
+[project]
+name = "local-labour-estimates"
+version = "0.1.0"
+description = "Small-area estimates of local authority unemployment, combining survey, administrative and Census data."
+requires-python = ">=3.12"
+# Runtime dependencies are added only when code first needs them.
+dependencies = [
+    "duckdb>=2.0.1",
+    "pandas>=3.1.2",
+    "requests>=2.34.2",
+]
+
+[project.scripts]
+# Installing the package creates an `lle` command that calls cli.main().
+lle = "local_labour_estimates.cli:main"
+
+[build-system]
+# Hatchling turns the source code into an installable package (a "wheel").
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# The code lives under src/ (the "src layout"), so tell the build tool where.
+packages = ["src/local_labour_estimates"]
