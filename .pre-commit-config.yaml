@@ -1,0 +1,26 @@
+# Checks that run automatically on every `git commit` (after `pre-commit install`).
+# If a hook fails or changes a file, the commit stops so you can review and re-stage.
+# Run all hooks by hand with: uv run pre-commit run --all-files
+# Update hook versions with:  uv run pre-commit autoupdate
+
+repos:
+  # General file hygiene checks maintained by the pre-commit project.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace       # Strip invisible spaces at line ends.
+      - id: end-of-file-fixer         # Every file ends with exactly one newline.
+      - id: check-yaml                # YAML files must parse.
+      - id: check-toml                # TOML files (e.g. pyproject.toml) must parse.
+      - id: check-merge-conflict      # Block leftover <<<<<<< conflict markers.
+      - id: check-added-large-files   # Block files over 500 KB, e.g. data committed by mistake.
+        args: ["--maxkb=500"]
+      - id: detect-private-key        # Block committed private keys.
+
+  # Ruff: lint (with safe auto-fixes) then format. Settings come from pyproject.toml.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff-check
+        args: ["--fix"]
+      - id: ruff-format
