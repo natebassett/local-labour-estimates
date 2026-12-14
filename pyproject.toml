@@ -26,3 +26,31 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 # The code lives under src/ (the "src layout"), so tell the build tool where.
 packages = ["src/local_labour_estimates"]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "ruff>=0.17.7",
+]
+
+# --- Linting and formatting (ruff) -------------------------------------------
+[tool.ruff]
+line-length = 100           # Wide enough for readable code, narrow enough for side-by-side diffs.
+target-version = "py312"    # Match requires-python so ruff suggests syntax we can actually use.
+src = ["src", "tests"]      # Where first-party code lives, for correct import sorting.
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors: basic style problems
+    "F",   # pyflakes: real bugs such as undefined or unused names
+    "I",   # isort: consistent import order
+    "B",   # flake8-bugbear: common bug patterns (e.g. mutable default arguments)
+    "UP",  # pyupgrade: prefer modern Python syntax
+    "D",   # pydocstyle: every module, class and function needs a docstring
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"       # Docstrings use Google style (Args:, Returns:, Raises:).
+
+[tool.ruff.format]
+quote-style = "double"
