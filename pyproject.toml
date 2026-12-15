@@ -30,6 +30,7 @@ packages = ["src/local_labour_estimates"]
 [dependency-groups]
 dev = [
     "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
 
@@ -54,3 +55,12 @@ convention = "google"       # Docstrings use Google style (Args:, Returns:, Rais
 
 [tool.ruff.format]
 quote-style = "double"
+
+# --- Testing (pytest) --------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]       # Only collect tests from tests/, never from src/ or data/.
+addopts = [
+    "-ra",                  # Summarise every test that did not pass (skips, failures, errors).
+    "--strict-markers",     # A misspelt marker is an error, not a silently ignored label.
+    "--import-mode=importlib",  # Import test files without changing sys.path; recommended for new projects.
+]
