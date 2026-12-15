@@ -39,6 +39,7 @@ An issue is done only when both are met. If an item genuinely does not apply (fo
 - [ ] Commits are small, each one logical change, with plain-language messages.
 - [ ] The branch is merged into `development` with a message that closes the issue (for example `Closes #12`).
 - [ ] CI passes on the merged result (from Sprint 2, once CI exists).
+- [ ] The issue's row in the [sprint log](sprint-log.md) is updated: status, closed date and actual hours.
 
 ### Understanding
 
