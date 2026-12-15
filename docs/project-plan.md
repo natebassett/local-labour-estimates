@@ -1,6 +1,6 @@
 # Local Labour Estimates: Project Plan
 
-Sprint plan, requirements and tracking. Version 0.2, updated 2026-12-11. Update the **Status** columns and the review log at the end of each sprint.
+Sprint plan, requirements and tracking. Version 0.3, updated 2026-12-15. Update the **Status** columns as work progresses. Sprint-level detail, issues and reviews live in the [sprint log](sprint-log.md).
 
 **Status values:** `Not started` · `In progress` · `Done` · `Blocked` · `Cut`
 **Priority (MoSCoW):** Must · Should · Could
@@ -67,7 +67,7 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 
 | Sprint | Dates | Hours | Goal | Exit criteria | Status |
 |---|---|---|---|---|---|
-| **S1** | 11-18 Dec | 20-30 | Data spike and project setup | All four sources downloaded for all areas; raw files saved; estimand and period pairing written; Confidence measures defined; ONS model-based methodology read; repo scaffold with packaging and linting | Not started |
+| **S1** | 11-18 Dec | 20-30 | Data spike and project setup | All four sources downloaded for all areas; raw files saved; estimand and period pairing written; Confidence measures defined; ONS model-based methodology read; repo scaffold with packaging and linting | In progress |
 | **S2** | 18-25 Dec | 10-15 (Christmas) | Pipeline foundations and CI | DuckDB staging tables and marts; pandera tests; one-command run with run-log; GitHub Actions running lint and tests | Not started |
 | **S3** | 25 Dec-1 Jan | 10-15 (New Year) | Direct estimates and maths foundations | Direct estimates with variances; variance smoothing explored; maths notes on estimators, bias/variance, CLT; outlines for both papers | Not started |
 | **S4** | 1-8 Jan | 20-30 | Fay-Herriot model | EBLUP fitted; MSE estimated; shrinkage diagnostics; synthetic and composite estimators compared; R cross-check with `sae` or `emdi` | Not started |
@@ -147,11 +147,11 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 | NFR-01 | Reproducibility | A fresh clone plus one command rebuilds all outputs from raw data; dependencies and random seeds are pinned | Run on a clean checkout and in CI | S2 | Not started |
 | NFR-02 | Transparency | README states what is real vs synthetic and what the author did; synthetic outputs are labelled where shown | Read the README and every chart title | S7 | Not started |
 | NFR-03 | Data governance | No raw or licensed data in the repo; licence recorded per source | `git ls-files` review; data-source table | S1 | Not started |
-| NFR-04 | Packaging | Installable package (`pyproject.toml`, `src/` layout) with a command-line entry point | `pip install -e .` then run the command | S1 | Not started |
-| NFR-05 | Code quality | Docstring on every module and function; comments on non-obvious steps; ruff lint and format pass; type hints on public functions | Ruff in pre-commit and CI | S1 | Not started |
+| NFR-04 | Packaging | Installable package (`pyproject.toml`, `src/` layout) with a command-line entry point | `pip install -e .` then run the command | S1 | Done |
+| NFR-05 | Code quality | Docstring on every module and function; comments on non-obvious steps; ruff lint and format pass; type hints on public functions | Ruff in pre-commit and CI | S1 | In progress |
 | NFR-06 | Testing | Known-answer unit tests for estimators; data tests for the pipeline; coverage of at least 80% on core modules | pytest with coverage in CI | S2-S9 | Not started |
 | NFR-07 | Continuous integration | GitHub Actions runs lint and tests on every push and pull request | Green checks on `main` | S2 | Not started |
-| NFR-08 | Version control workflow | Feature branch per issue, pull request with self-review, CI must pass before merge; a release tag at the end of each sprint | GitHub history | S1-S11 | Not started |
+| NFR-08 | Version control workflow | Feature branch per issue, pull request with self-review, CI must pass before merge; a release tag at the end of each sprint | GitHub history | S1-S11 | In progress |
 | NFR-09 | Portability | Docker image builds and runs the full pipeline | `docker build` and run | S8 | Not started |
 | NFR-10 | Orchestration | Pipeline steps run as a Prefect flow with retries and run history | Prefect run log | S9 | Not started |
 | NFR-11 | Observability | Structured logging; settings in a config file, not hard-coded | Inspect logs and config | S8 | Not started |
@@ -191,28 +191,14 @@ Licence terms (Open Government Licence for ONS and Nomis data) still need confir
 ## 9. Ways of working
 
 - **Cadence:** plan at sprint start, check mid-sprint, review and retrospective at the end (Fridays). Tag a release at each sprint end (`v0.1` after S1, and so on).
-- **Tracking:** one GitHub milestone per sprint (`S1` to `S11`) and one issue per requirement ID. Keep this document's Status columns in step with the issues.
-- **Branching:** `main` holds only reviewed, released work; `development` is the integration branch. Each piece of work gets its own branch off `development` (for example `feat/fr-01-aps-ingest`), merged back into `development` by pull request after self-review and green CI. At the end of each sprint, `development` is merged into `main` by pull request and tagged as a release.
-- **Definition of done:** works end to end, has tests where it computes something, has docstrings, is documented, passes CI, and the author can explain it.
+- **Tracking:** one GitHub milestone per sprint (`S1` to `S11`). At the start of each sprint its work is split into GitHub issues, each small enough to finish within the sprint and linked to one or more requirement IDs; a requirement may need several issues. Issues are written from the [task template](../.github/ISSUE_TEMPLATE/task.md) and recorded with estimates in the [sprint log](sprint-log.md), whose rows are updated as issues close. A requirement's Status here becomes `Done` when all of its issues are closed.
+- **Branching:** `main` holds only reviewed, released work; `development` is the integration branch. Each piece of work gets its own branch off `development` named after its issue (for example `feat/12-nomis-client`), merged back into `development` by pull request after self-review and green CI. At the end of each sprint, `development` is merged into `main` by pull request and tagged as a release.
+- **Definition of done:** every issue meets the shared checklist in the [Definition of Done](definition-of-done.md) as well as its own acceptance criteria.
 - **Commits:** small, plain-language messages; one logical change each.
 
-## 10. Sprint review log
+## 10. Sprint reviews
 
-Fill in at the end of each sprint.
-
-| Sprint | Planned | Done | Slipped | What I learned | Changes for next sprint |
-|---|---|---|---|---|---|
-| S1 | | | | | |
-| S2 | | | | | |
-| S3 | | | | | |
-| S4 | | | | | |
-| S5 | | | | | |
-| S6 | | | | | |
-| S7 | | | | | |
-| S8 | | | | | |
-| S9 | | | | | |
-| S10 | | | | | |
-| S11 | | | | | |
+Each sprint's review (what was done, what slipped and why, estimate vs actual, and changes for the next sprint) is written at the end of that sprint's section in the [sprint log](sprint-log.md).
 
 ## 11. Decision log
 
@@ -228,3 +214,4 @@ Fill in at the end of each sprint.
 | 2026-12-11 | Keep full engineering scope (CI, Docker, Prefect, two app pages) as deliberate practice, mostly in Phase 2 | Learning goal; Phase 2 gives time for it |
 | 2026-12-11 | Two papers: stakeholder brief (S7) and full technical paper (S10) | Practise writing for both non-technical and technical audiences |
 | 2026-12-11 | Extend plan to 11 sprints (to 26 Feb) | More time for engineering and the technical paper; Phase 1 still ends 29 Jan |
+| 2026-12-15 | Track work as GitHub issues per sprint, with a sprint log and a shared definition of done | Small issues with acceptance criteria make progress measurable; the log keeps planned vs actual for each sprint's review |
