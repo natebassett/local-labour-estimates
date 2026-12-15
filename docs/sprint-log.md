@@ -32,19 +32,19 @@ Every issue must meet the [Definition of Done](definition-of-done.md) before it 
 
 ### Planned issues
 
-Issue numbers are filled in once each issue is created on GitHub.
+Issue numbers match the GitHub issues in the S1 milestone.
 
 | # | Issue | Req | Priority | Estimate (h) | Created | Status | Closed | Actual (h) |
 |---|---|---|---|---|---|---|---|---|
-| | Set up issue tracking: definition of done, issue template, sprint log, milestones and labels | NFR-08 | Must | 2 | 15 Dec | Open | | |
-| | Shared Nomis client that downloads a dataset and saves the raw response with metadata | FR-01 to FR-03, NFR-16 | Must | 4 | 15 Dec | Open | | |
-| | Download APS unemployment rate 16+ (`NM_17_5`, variable 83) for all local authorities | FR-01 | Must | 2 | 15 Dec | Open | | |
-| | Download Claimant Count (`NM_162_1`) on April 2023 local authorities | FR-02 | Must | 1.5 | 15 Dec | Open | | |
-| | Download ONS model-based unemployment estimates (`NM_127_1`) | FR-03 | Must | 1.5 | 15 Dec | Open | | |
-| | Census 2021 client and economic activity by local authority | FR-04 | Must | 4 | 15 Dec | Open | | |
-| | Write the estimand and period pairing, and a first geography match across sources | FR-05 | Must | 3 | 15 Dec | Open | | |
-| | Define the Confidence measures and read the ONS model-based methodology; start the data notes | FR-09, NFR-12 | Must | 3 | 15 Dec | Open | | |
-| | Smoke tests for the package and command line | NFR-06 | Should | 1 | 15 Dec | Open | | |
+| #1 | Set up issue tracking: definition of done, issue template, sprint log, milestones and labels | NFR-08 | Must | 2 | 15 Dec | Done | 15 Dec | 2.5 |
+| #2 | Shared Nomis client that downloads a dataset and saves the raw response with metadata | FR-01 to FR-03, NFR-16 | Must | 4 | 15 Dec | Open | | |
+| #3 | Download APS unemployment rate 16+ (`NM_17_5`, variable 83) for all local authorities | FR-01 | Must | 2 | 15 Dec | Open | | |
+| #4 | Download Claimant Count (`NM_162_1`) on April 2023 local authorities | FR-02 | Must | 1.5 | 15 Dec | Open | | |
+| #5 | Download ONS model-based unemployment estimates (`NM_127_1`) | FR-03 | Must | 1.5 | 15 Dec | Open | | |
+| #6 | Census 2021 client and economic activity by local authority | FR-04 | Must | 4 | 15 Dec | Open | | |
+| #7 | Write the estimand and period pairing, and a first geography match across sources | FR-05 | Must | 3 | 15 Dec | Open | | |
+| #8 | Define the Confidence measures and read the ONS model-based methodology; start the data notes | FR-09, NFR-12 | Must | 3 | 15 Dec | Open | | |
+| #9 | Smoke tests for the package and command line | NFR-06 | Should | 1 | 15 Dec | Done | 15 Dec | 1 |
 
 **Planned total:** 22 hours.
 
@@ -68,3 +68,4 @@ Fill in on 18 December.
 | Date | Change |
 |---|---|
 | 15 Dec 2026 | Log created with the Sprint 1 plan. |
+| 15 Dec 2026 | Sprint 1 issue numbers recorded; #1 and #9 closed (actual hours estimated afterwards, as time was not logged). |
