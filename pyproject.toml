@@ -1,0 +1,66 @@
+# Project configuration in the standard Python format (PEP 621).
+# One file describes what the project is, what it needs, and how to build it.
+# Tool settings (linting, tests) are added to this file in later commits.
+
+[project]
+name = "local-labour-estimates"
+version = "0.1.0"
+description = "Small-area estimates of local authority unemployment, combining survey, administrative and Census data."
+requires-python = ">=3.12"
+# Runtime dependencies are added only when code first needs them.
+dependencies = [
+    "duckdb>=2.0.1",
+    "pandas>=3.1.2",
+    "requests>=2.34.2",
+]
+
+[project.scripts]
+# Installing the package creates an `lle` command that calls cli.main().
+lle = "local_labour_estimates.cli:main"
+
+[build-system]
+# Hatchling turns the source code into an installable package (a "wheel").
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# The code lives under src/ (the "src layout"), so tell the build tool where.
+packages = ["src/local_labour_estimates"]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+# --- Linting and formatting (ruff) -------------------------------------------
+[tool.ruff]
+line-length = 100           # Wide enough for readable code, narrow enough for side-by-side diffs.
+target-version = "py312"    # Match requires-python so ruff suggests syntax we can actually use.
+src = ["src", "tests"]      # Where first-party code lives, for correct import sorting.
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors: basic style problems
+    "F",   # pyflakes: real bugs such as undefined or unused names
+    "I",   # isort: consistent import order
+    "B",   # flake8-bugbear: common bug patterns (e.g. mutable default arguments)
+    "UP",  # pyupgrade: prefer modern Python syntax
+    "D",   # pydocstyle: every module, class and function needs a docstring
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"       # Docstrings use Google style (Args:, Returns:, Raises:).
+
+[tool.ruff.format]
+quote-style = "double"
+
+# --- Testing (pytest) --------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]       # Only collect tests from tests/, never from src/ or data/.
+addopts = [
+    "-ra",                  # Summarise every test that did not pass (skips, failures, errors).
+    "--strict-markers",     # A misspelt marker is an error, not a silently ignored label.
+    "--import-mode=importlib",  # Import test files without changing sys.path; recommended for new projects.
+]

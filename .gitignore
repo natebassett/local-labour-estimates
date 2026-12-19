@@ -17,3 +17,12 @@ data/external/
 .env
 .DS_Store
 Thumbs.db
+
+# Build, packaging and test artefacts
+build/
+dist/
+*.egg-info/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
