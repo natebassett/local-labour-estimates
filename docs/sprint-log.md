@@ -37,7 +37,7 @@ Issue numbers match the GitHub issues in the S1 milestone.
 | # | Issue | Req | Priority | Estimate (h) | Created | Status | Closed | Actual (h) |
 |---|---|---|---|---|---|---|---|---|
 | #1 | Set up issue tracking: definition of done, issue template, sprint log, milestones and labels | NFR-08 | Must | 2 | 15 Dec | Done | 15 Dec | 2.5 |
-| #2 | Shared Nomis client that downloads a dataset and saves the raw response with metadata | FR-01 to FR-03, NFR-16 | Must | 4 | 15 Dec | Open | | |
+| #2 | Shared Nomis client that downloads a dataset and saves the raw response with metadata | FR-01 to FR-03, NFR-16 | Must | 4 | 15 Dec | Done | 19 Dec | 3.5 |
 | #3 | Download APS unemployment rate 16+ (`NM_17_5`, variable 83) for all local authorities | FR-01 | Must | 2 | 15 Dec | Open | | |
 | #4 | Download Claimant Count (`NM_162_1`) on April 2023 local authorities | FR-02 | Must | 1.5 | 15 Dec | Open | | |
 | #5 | Download ONS model-based unemployment estimates (`NM_127_1`) | FR-03 | Must | 1.5 | 15 Dec | Open | | |
@@ -69,3 +69,4 @@ Fill in on 18 December.
 |---|---|
 | 15 Dec 2026 | Log created with the Sprint 1 plan. |
 | 15 Dec 2026 | Sprint 1 issue numbers recorded; #1 and #9 closed (actual hours estimated afterwards, as time was not logged). |
+| 19 Dec 2026 | #2 closed (actual hours estimated afterwards). |
