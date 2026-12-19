@@ -11,9 +11,11 @@ import pytest
 from local_labour_estimates.ingest.nomis import build_data_url
 from local_labour_estimates.ingest.sources import (
     APS_UNEMPLOYMENT,
+    CLAIMANT_COUNT,
     NOMIS_QUERIES,
     RAW_DATA_DIR,
     NomisQuery,
+    month_codes,
 )
 
 
@@ -57,3 +59,59 @@ def test_every_query_builds_a_valid_url(query: NomisQuery) -> None:
     assert url.startswith(
         f"https://www.nomisweb.co.uk/api/v01/dataset/{query.dataset_id}.data.csv?"
     )
+
+
+# --- Claimant Count ----------------------------------------------------------
+
+
+def test_claimant_query_matches_aps_boundaries_and_selects_all_people() -> None:
+    """Same April 2023 local authorities as APS, all genders and ages 16+."""
+    assert CLAIMANT_COUNT.dataset_id == "NM_162_1"
+    assert CLAIMANT_COUNT.params["geography"] == APS_UNEMPLOYMENT.params["geography"]
+    assert CLAIMANT_COUNT.params["gender"] == 0
+    assert CLAIMANT_COUNT.params["age"] == 0
+    assert CLAIMANT_COUNT.params["measure"] == "1,2,3"
+
+
+def test_claimant_query_covers_every_month_of_the_aps_periods() -> None:
+    """April 2020 to September 2021, and July 2025 to June 2026: 30 months."""
+    months = str(CLAIMANT_COUNT.params["date"]).split(",")
+
+    assert len(months) == 30
+    assert months[0] == "2020-04"
+    assert "2021-09" in months
+    assert "2021-10" not in months
+    assert months[-1] == "2026-06"
+
+
+# --- month_codes -------------------------------------------------------------
+
+
+def test_month_codes_includes_both_ends() -> None:
+    """The first and last months are both in the list."""
+    assert month_codes("2020-04", "2020-06") == "2020-04,2020-05,2020-06"
+
+
+def test_month_codes_rolls_over_the_year_end() -> None:
+    """December is followed by January of the next year."""
+    assert month_codes("2020-11", "2021-02") == "2020-11,2020-12,2021-01,2021-02"
+
+
+def test_month_codes_single_month() -> None:
+    """A range of one month gives one code."""
+    assert month_codes("2021-03", "2021-03") == "2021-03"
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        ("2021-03", "2021-02"),
+        ("2021-13", "2021-14"),
+        ("March 2021", "2021-04"),
+        ("2021", "2021-04"),
+    ],
+)
+def test_month_codes_rejects_bad_input(start: str, end: str) -> None:
+    """Reversed ranges and malformed months are refused."""
+    with pytest.raises(ValueError):
+        month_codes(start, end)
