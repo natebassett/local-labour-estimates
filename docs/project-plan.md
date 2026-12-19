@@ -1,6 +1,6 @@
 # Local Labour Estimates: Project Plan
 
-Sprint plan, requirements and tracking. Version 0.3, updated 2026-12-15. Update the **Status** columns as work progresses. Sprint-level detail, issues and reviews live in the [sprint log](sprint-log.md).
+Sprint plan, requirements and tracking. Version 0.4, updated 2026-12-19. Update the **Status** columns as work progresses. Sprint-level detail, issues and reviews live in the [sprint log](sprint-log.md).
 
 **Status values:** `Not started` · `In progress` · `Done` · `Blocked` · `Cut`
 **Priority (MoSCoW):** Must · Should · Could
@@ -67,10 +67,10 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 
 | Sprint | Dates | Hours | Goal | Exit criteria | Status |
 |---|---|---|---|---|---|
-| **S1** | 11-18 Dec | 20-30 | Data spike and project setup | All four sources downloaded for all areas; raw files saved; estimand and period pairing written; Confidence measures defined; ONS model-based methodology read; repo scaffold with packaging and linting | In progress |
-| **S2** | 18-25 Dec | 10-15 (Christmas) | Pipeline foundations and CI | DuckDB staging tables and marts; pandera tests; one-command run with run-log; GitHub Actions running lint and tests | Not started |
-| **S3** | 25 Dec-1 Jan | 10-15 (New Year) | Direct estimates and maths foundations | Direct estimates with variances; variance smoothing explored; maths notes on estimators, bias/variance, CLT; outlines for both papers | Not started |
-| **S4** | 1-8 Jan | 20-30 | Fay-Herriot model | EBLUP fitted; MSE estimated; shrinkage diagnostics; synthetic and composite estimators compared; R cross-check with `sae` or `emdi` | Not started |
+| **S1** | 11-18 Dec | 20-30 | Data spike and project setup | All four sources downloaded for all areas; raw files saved; estimand and period pairing written; Confidence measures defined; ONS model-based methodology read; repo scaffold with packaging and linting | Done (data work carried over to S2) |
+| **S2** | 18-25 Dec | 10-15 (Christmas) | Finish the data spike and CI | Three Nomis sources downloaded for all areas; estimand, period pairing and Nomis geography match written; Confidence measures defined; ONS model-based methodology read; GitHub Actions running lint and tests | In progress |
+| **S3** | 25 Dec-1 Jan | 10-15 (New Year) | Census and pipeline foundations | Census 2021 downloaded and matched to the Nomis geography; DuckDB staging tables and marts; pandera tests; one-command run with run-log | Not started |
+| **S4** | 1-8 Jan | 20-30 | Direct estimates and Fay-Herriot model | Direct estimates with variances; maths notes on estimators, bias/variance, CLT; EBLUP fitted; MSE estimated; shrinkage diagnostics; synthetic and composite estimators compared; R cross-check with `sae` or `emdi` | Not started |
 | **S5** | 8-15 Jan | 20-30 | Validation and MVP | Comparison with ONS model-based estimates; Census 2021 validation; benchmarking; transformation sensitivity; results page v1. **MVP checkpoint** | Not started |
 | **S6** | 15-22 Jan | 20-30 | Simulation study | Synthetic population; repeated survey draws with known non-response; weighting comparison; exact coverage results | Not started |
 | **S7** | 22-29 Jan | 20-30 | Allocation and communication | Follow-up allocation results; presentation deck; stakeholder brief; README; rehearsal | Not started |
@@ -94,21 +94,21 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 
 | ID | Requirement | Priority | Sprint | Status |
 |---|---|---|---|---|
-| FR-01 | Ingest APS (Nomis `NM_17_5`) unemployment rate 16+ (variable 83) with its Confidence measure, for all local authorities, for the latest period and the periods nearest March 2021 | Must | S1 | Not started |
-| FR-02 | Ingest Claimant Count (Nomis `NM_162_1`) on the April 2023 local-authority geography | Must | S1 | Not started |
-| FR-03 | Ingest ONS model-based unemployment estimates (Nomis `NM_127_1`) with their confidence measure | Must | S1 | Not started |
-| FR-04 | Ingest Census 2021 economic activity by local authority, plus the age and sex breakdowns the simulation needs | Must | S1-S2 | Not started |
-| FR-05 | Build a geography and period lookup aligning all sources; list unmatched areas explicitly, never drop silently | Must | S1-S2 | Not started |
-| FR-06 | Produce cleaned staging tables and analysis-ready marts in DuckDB | Must | S2 | Not started |
-| FR-07 | Data-quality tests (pandera): schema, value ranges, duplicates, row counts | Must | S2 | Not started |
-| FR-08 | Run the whole pipeline with one command; each step logs row counts, duration and test results to a run-log table | Must | S2 | Not started |
+| FR-01 | Ingest APS (Nomis `NM_17_5`) unemployment rate 16+ (variable 83) with its Confidence measure, for all local authorities, for the latest period and the periods nearest March 2021 | Must | S1 | In progress |
+| FR-02 | Ingest Claimant Count (Nomis `NM_162_1`) on the April 2023 local-authority geography | Must | S1 | In progress |
+| FR-03 | Ingest ONS model-based unemployment estimates (Nomis `NM_127_1`) with their confidence measure | Must | S1 | In progress |
+| FR-04 | Ingest Census 2021 economic activity by local authority, plus the age and sex breakdowns the simulation needs | Must | S3 | Not started |
+| FR-05 | Build a geography and period lookup aligning all sources; list unmatched areas explicitly, never drop silently | Must | S2-S3 | Not started |
+| FR-06 | Produce cleaned staging tables and analysis-ready marts in DuckDB | Must | S3 | Not started |
+| FR-07 | Data-quality tests (pandera): schema, value ranges, duplicates, row counts | Must | S3 | Not started |
+| FR-08 | Run the whole pipeline with one command; each step logs row counts, duration and test results to a run-log table | Must | S3 | Not started |
 
 ### Small-area estimation
 
 | ID | Requirement | Priority | Sprint | Status |
 |---|---|---|---|---|
-| FR-09 | Direct estimates with variances derived from the published Confidence measure | Must | S3 | Not started |
-| FR-10 | Variance smoothing, because published variances are themselves noisy and the model treats them as known | Should | S3-S4 | Not started |
+| FR-09 | Direct estimates with variances derived from the published Confidence measure | Must | S2-S4 | Not started |
+| FR-10 | Variance smoothing, because published variances are themselves noisy and the model treats them as known | Should | S4 | Not started |
 | FR-11 | Fay-Herriot EBLUP using claimant count and Census covariates, with shrinkage diagnostics | Must | S4 | Not started |
 | FR-12 | MSE estimation for model estimates (analytic Prasad-Rao, with parametric bootstrap as a check) | Must | S4 | Not started |
 | FR-13 | Compare synthetic (regression-only) and composite estimators with direct and EBLUP | Should | S4 | Not started |
@@ -144,12 +144,12 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 
 | ID | Category | Requirement | How it is checked | Sprint | Status |
 |---|---|---|---|---|---|
-| NFR-01 | Reproducibility | A fresh clone plus one command rebuilds all outputs from raw data; dependencies and random seeds are pinned | Run on a clean checkout and in CI | S2 | Not started |
+| NFR-01 | Reproducibility | A fresh clone plus one command rebuilds all outputs from raw data; dependencies and random seeds are pinned | Run on a clean checkout and in CI | S3 | Not started |
 | NFR-02 | Transparency | README states what is real vs synthetic and what the author did; synthetic outputs are labelled where shown | Read the README and every chart title | S7 | Not started |
 | NFR-03 | Data governance | No raw or licensed data in the repo; licence recorded per source | `git ls-files` review; data-source table | S1 | Not started |
 | NFR-04 | Packaging | Installable package (`pyproject.toml`, `src/` layout) with a command-line entry point | `pip install -e .` then run the command | S1 | Done |
 | NFR-05 | Code quality | Docstring on every module and function; comments on non-obvious steps; ruff lint and format pass; type hints on public functions | Ruff in pre-commit and CI | S1 | In progress |
-| NFR-06 | Testing | Known-answer unit tests for estimators; data tests for the pipeline; coverage of at least 80% on core modules | pytest with coverage in CI | S2-S9 | Not started |
+| NFR-06 | Testing | Known-answer unit tests for estimators; data tests for the pipeline; coverage of at least 80% on core modules | pytest with coverage in CI | S2-S9 | In progress |
 | NFR-07 | Continuous integration | GitHub Actions runs lint and tests on every push and pull request | Green checks on `main` | S2 | Not started |
 | NFR-08 | Version control workflow | Feature branch per issue, pull request with self-review, CI must pass before merge; a release tag at the end of each sprint | GitHub history | S1-S11 | In progress |
 | NFR-09 | Portability | Docker image builds and runs the full pipeline | `docker build` and run | S8 | Not started |
@@ -159,7 +159,7 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 | NFR-13 | Maintainability | A new teammate can run the project from a one-page quick start | Dry-run the quick start | S7 | Not started |
 | NFR-14 | Statistical honesty | Every estimate has an uncertainty measure; assumptions and limitations are documented | Methods note review | S3-S11 | Not started |
 | NFR-15 | Security | No secrets, tokens or credentials committed | Secret scan; `.gitignore` check | S1 | Not started |
-| NFR-16 | API etiquette | Downloads are cached, chunked within limits and not repeated unnecessarily | Re-run uses cache | S1 | Not started |
+| NFR-16 | API etiquette | Downloads are cached, chunked within limits and not repeated unnecessarily | Re-run uses cache | S1 | In progress |
 
 ## 7. Data sources
 
@@ -215,3 +215,4 @@ Each sprint's review (what was done, what slipped and why, estimate vs actual, a
 | 2026-12-11 | Two papers: stakeholder brief (S7) and full technical paper (S10) | Practise writing for both non-technical and technical audiences |
 | 2026-12-11 | Extend plan to 11 sprints (to 26 Feb) | More time for engineering and the technical paper; Phase 1 still ends 29 Jan |
 | 2026-12-15 | Track work as GitHub issues per sprint, with a sprint log and a shared definition of done | Small issues with acceptance criteria make progress measurable; the log keeps planned vs actual for each sprint's review |
+| 2026-12-19 | Sprint 1 work carried into Sprint 2; Sprint 2 now finishes the data spike and adds CI; Census and pipeline foundations move to Sprint 3; direct estimates join the Fay-Herriot sprint | The carry-over filled Sprint 2's holiday capacity, and the pipeline needs the data first. Phase 1 is about one sprint behind; Phase 2 and the cut order absorb it |
