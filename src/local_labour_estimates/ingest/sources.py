@@ -48,6 +48,40 @@ class NomisQuery:
         return data_dir / "nomis" / self.filename
 
 
+def month_codes(start: str, end: str) -> str:
+    """List every month from ``start`` to ``end``, inclusive, as Nomis date codes.
+
+    Writing the months out keeps the request explicit and repeatable, without a
+    hand-typed list of dozens of codes.
+
+    Args:
+        start: First month, as ``"YYYY-MM"``, for example ``"2020-04"``.
+        end: Last month, as ``"YYYY-MM"``.
+
+    Returns:
+        Comma-separated codes, for example ``"2020-04,2020-05,2020-06"``.
+
+    Raises:
+        ValueError: If a month is malformed or ``end`` is before ``start``.
+    """
+    try:
+        year, month = (int(part) for part in start.split("-"))
+        end_year, end_month = (int(part) for part in end.split("-"))
+    except ValueError as error:
+        raise ValueError(f"Months must look like '2020-04', got {start!r} and {end!r}.") from error
+    if not (1 <= month <= 12 and 1 <= end_month <= 12):
+        raise ValueError(f"Month number out of range in {start!r} or {end!r}.")
+    if (end_year, end_month) < (year, month):
+        raise ValueError(f"End month {end!r} is before start month {start!r}.")
+
+    codes = []
+    while (year, month) <= (end_year, end_month):
+        codes.append(f"{year:04d}-{month:02d}")
+        # Step to the next month, rolling December over into January.
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return ",".join(codes)
+
+
 # Annual Population Survey: ILO unemployment rate, aged 16 and over.
 # Checked against the live API on 19 December 2026.
 APS_UNEMPLOYMENT = NomisQuery(
@@ -80,7 +114,39 @@ APS_UNEMPLOYMENT = NomisQuery(
     description="APS unemployment rate 16+, all local authorities (April 2023), four periods.",
 )
 
+# Claimant Count: people claiming unemployment-related benefits. It comes from
+# administrative records, so it has no sampling error, which makes it the
+# model's main covariate. Checked against the live API on 19 December 2026.
+CLAIMANT_COUNT = NomisQuery(
+    name="claimant",
+    dataset_id="NM_162_1",
+    params=MappingProxyType(
+        {
+            # Same April 2023 boundaries as APS. This geography also covers
+            # Northern Ireland (361 areas in all); those areas are kept in the
+            # raw file and handled in the geography match.
+            "geography": "TYPE424",
+            # 0 = all genders, 0 = all ages 16+.
+            "gender": 0,
+            "age": 0,
+            # 1 = claimant count; 2 = as a proportion of residents aged 16-64;
+            # 3 = as a proportion of economically active residents aged 16+.
+            # Measure 3 has the same denominator as the unemployment rate.
+            "measure": "1,2,3",
+            # 20100 = value. The alternative, 20301 (percent), was blank for
+            # every area and measure when checked, so it adds nothing.
+            "measures": 20100,
+            # Every month covered by the four APS periods: April 2020 to
+            # September 2021, and July 2025 to June 2026. How months are
+            # combined to match a 12-month APS period is decided later.
+            "date": month_codes("2020-04", "2021-09") + "," + month_codes("2025-07", "2026-06"),
+        }
+    ),
+    filename="claimant_count.csv",
+    description="Claimant Count and rates, all local authorities (April 2023), monthly.",
+)
+
 # Every Nomis query, by name, for the command line.
 NOMIS_QUERIES: Mapping[str, NomisQuery] = MappingProxyType(
-    {APS_UNEMPLOYMENT.name: APS_UNEMPLOYMENT}
+    {query.name: query for query in (APS_UNEMPLOYMENT, CLAIMANT_COUNT)}
 )
