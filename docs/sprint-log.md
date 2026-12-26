@@ -79,7 +79,7 @@ Written on 19 December.
 | #4 | Download Claimant Count (`NM_162_1`) on April 2023 local authorities | FR-02 | Must | 1.5 | 15 Dec | Done | 19 Dec | 1 |
 | #5 | Download ONS model-based unemployment estimates (`NM_127_1`) | FR-03 | Must | 1.5 | 15 Dec | Done | 26 Dec | 1 |
 | #7 | Write the estimand and period pairing, and a geography match across the Nomis sources | FR-05 | Must | 3 | 15 Dec | Done | 26 Dec | 2.5 |
-| #8 | Define the Confidence measures and read the ONS model-based methodology; start the data notes | FR-09, NFR-12 | Must | 3 | 15 Dec | Open | | |
+| #8 | Define the Confidence measures and read the ONS model-based methodology; start the data notes | FR-09, NFR-12 | Must | 3 | 15 Dec | Done | 26 Dec | 3 |
 | #10 | Run lint and tests in GitHub Actions on every push and pull request | NFR-07 | Must | 2 | 19 Dec | Open | | |
 
 **Planned total:** 13 hours. Estimates for carried-over issues are kept as first planned.
@@ -113,3 +113,4 @@ Fill in on 25 December.
 | 19 Dec 2026 | #4 closed (actual hours estimated afterwards). |
 | 26 Dec 2026 | #5 closed (actual hours estimated afterwards). |
 | 26 Dec 2026 | #7 closed (actual hours estimated afterwards). |
+| 26 Dec 2026 | #8 closed (actual hours estimated afterwards). |
