@@ -12,6 +12,7 @@ from local_labour_estimates.ingest.nomis import build_data_url
 from local_labour_estimates.ingest.sources import (
     APS_UNEMPLOYMENT,
     CLAIMANT_COUNT,
+    MODEL_BASED_UNEMPLOYMENT,
     NOMIS_QUERIES,
     RAW_DATA_DIR,
     NomisQuery,
@@ -115,3 +116,24 @@ def test_month_codes_rejects_bad_input(start: str, end: str) -> None:
     """Reversed ranges and malformed months are refused."""
     with pytest.raises(ValueError):
         month_codes(start, end)
+
+
+# --- ONS model-based estimates ----------------------------------------------
+
+
+def test_model_based_query_matches_aps_boundaries_and_periods() -> None:
+    """Every model-based estimate lines up with an APS direct estimate."""
+    assert MODEL_BASED_UNEMPLOYMENT.dataset_id == "NM_127_1"
+    assert MODEL_BASED_UNEMPLOYMENT.params["geography"] == APS_UNEMPLOYMENT.params["geography"]
+    assert MODEL_BASED_UNEMPLOYMENT.params["date"] == APS_UNEMPLOYMENT.params["date"]
+
+
+def test_model_based_query_keeps_count_rate_and_confidence() -> None:
+    """Both items are requested and no measure is filtered out."""
+    assert MODEL_BASED_UNEMPLOYMENT.params["item"] == "1,2"
+    assert "measures" not in MODEL_BASED_UNEMPLOYMENT.params
+
+
+def test_registry_lists_every_query_once() -> None:
+    """Each query is reachable from the command line by a unique name."""
+    assert sorted(NOMIS_QUERIES) == ["aps", "claimant", "model-based"]
