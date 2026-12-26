@@ -146,7 +146,30 @@ CLAIMANT_COUNT = NomisQuery(
     description="Claimant Count and rates, all local authorities (April 2023), monthly.",
 )
 
+# ONS model-based estimates of unemployment: ONS's own small-area estimates,
+# the comparator for this project's estimates. Checked against the live API on
+# 26 December 2026.
+MODEL_BASED_UNEMPLOYMENT = NomisQuery(
+    name="model-based",
+    dataset_id="NM_127_1",
+    params=MappingProxyType(
+        {
+            # Same April 2023 boundaries as APS: 350 areas in England, Wales
+            # and Scotland (Great Britain only).
+            "geography": "TYPE424",
+            # 1 = unemployment count, 2 = unemployment rate (both model based).
+            "item": "1,2",
+            # The same four 12-month periods as APS, so each model-based
+            # estimate has a matching direct estimate.
+            "date": APS_UNEMPLOYMENT.params["date"],
+            # No "measures" filter: both value and confidence are kept.
+        }
+    ),
+    filename="model_based_unemployment.csv",
+    description="ONS model-based unemployment count and rate, all local authorities (April 2023).",
+)
+
 # Every Nomis query, by name, for the command line.
 NOMIS_QUERIES: Mapping[str, NomisQuery] = MappingProxyType(
-    {query.name: query for query in (APS_UNEMPLOYMENT, CLAIMANT_COUNT)}
+    {query.name: query for query in (APS_UNEMPLOYMENT, CLAIMANT_COUNT, MODEL_BASED_UNEMPLOYMENT)}
 )
