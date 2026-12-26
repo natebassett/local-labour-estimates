@@ -1,0 +1,44 @@
+# Continuous integration: lint, format check and tests on every push and pull request.
+# Runs the same checks as the pre-commit hooks and `uv run pytest`, on a clean
+# machine, so a change that only works locally is caught before it is merged.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# The workflow only reads the code; it needs no other access to the repository.
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          # Same uv version as local development, so results match.
+          version: "0.13.7"
+          # Cache downloaded packages between runs to make CI faster.
+          enable-cache: true
+
+      - name: Install the project and dev tools from the lock file
+        # --locked fails if uv.lock is out of date with pyproject.toml, instead
+        # of quietly resolving different versions. Python comes from .python-version.
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Run tests
+        run: uv run pytest

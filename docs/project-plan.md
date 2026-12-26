@@ -150,7 +150,7 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 | NFR-04 | Packaging | Installable package (`pyproject.toml`, `src/` layout) with a command-line entry point | `pip install -e .` then run the command | S1 | Done |
 | NFR-05 | Code quality | Docstring on every module and function; comments on non-obvious steps; ruff lint and format pass; type hints on public functions | Ruff in pre-commit and CI | S1 | In progress |
 | NFR-06 | Testing | Known-answer unit tests for estimators; data tests for the pipeline; coverage of at least 80% on core modules | pytest with coverage in CI | S2-S9 | In progress |
-| NFR-07 | Continuous integration | GitHub Actions runs lint and tests on every push and pull request | Green checks on `main` | S2 | Not started |
+| NFR-07 | Continuous integration | GitHub Actions runs lint and tests on every push and pull request | Green checks on `main` | S2 | Done |
 | NFR-08 | Version control workflow | Feature branch per issue, pull request with self-review, CI must pass before merge; a release tag at the end of each sprint | GitHub history | S1-S11 | In progress |
 | NFR-09 | Portability | Docker image builds and runs the full pipeline | `docker build` and run | S8 | Not started |
 | NFR-10 | Orchestration | Pipeline steps run as a Prefect flow with retries and run history | Prefect run log | S9 | Not started |
