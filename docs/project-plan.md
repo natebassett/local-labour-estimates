@@ -94,11 +94,11 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 
 | ID | Requirement | Priority | Sprint | Status |
 |---|---|---|---|---|
-| FR-01 | Ingest APS (Nomis `NM_17_5`) unemployment rate 16+ (variable 83) with its Confidence measure, for all local authorities, for the latest period and the periods nearest March 2021 | Must | S1 | In progress |
-| FR-02 | Ingest Claimant Count (Nomis `NM_162_1`) on the April 2023 local-authority geography | Must | S1 | In progress |
-| FR-03 | Ingest ONS model-based unemployment estimates (Nomis `NM_127_1`) with their confidence measure | Must | S1 | In progress |
+| FR-01 | Ingest APS (Nomis `NM_17_5`) unemployment rate 16+ (variable 83) with its Confidence measure, for all local authorities, for the latest period and the periods nearest March 2021 | Must | S1 | Done |
+| FR-02 | Ingest Claimant Count (Nomis `NM_162_1`) on the April 2023 local-authority geography | Must | S1 | Done |
+| FR-03 | Ingest ONS model-based unemployment estimates (Nomis `NM_127_1`) with their confidence measure | Must | S1 | Done |
 | FR-04 | Ingest Census 2021 economic activity by local authority, plus the age and sex breakdowns the simulation needs | Must | S3 | Not started |
-| FR-05 | Build a geography and period lookup aligning all sources; list unmatched areas explicitly, never drop silently | Must | S2-S3 | Not started |
+| FR-05 | Build a geography and period lookup aligning all sources; list unmatched areas explicitly, never drop silently | Must | S2-S3 | In progress |
 | FR-06 | Produce cleaned staging tables and analysis-ready marts in DuckDB | Must | S3 | Not started |
 | FR-07 | Data-quality tests (pandera): schema, value ranges, duplicates, row counts | Must | S3 | Not started |
 | FR-08 | Run the whole pipeline with one command; each step logs row counts, duration and test results to a run-log table | Must | S3 | Not started |
@@ -163,7 +163,7 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 
 ## 7. Data sources
 
-Status as verified on 2026-12-11. Re-check each before relying on it.
+Status as verified on 2026-12-11. Re-check each before relying on it. What was downloaded, the estimand, period pairing and geography match are recorded in the [data notes](data-notes.md).
 
 | Source | Role | Access | Verified | Key caveat |
 |---|---|---|---|---|
