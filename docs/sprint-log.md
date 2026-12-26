@@ -99,6 +99,43 @@ Written on 26 December.
 - **Change next sprint:** log start and end times on each issue; check issue numbers on GitHub before using them in documents or commits.
 - **Release:** `v0.2`
 
+## Sprint 3: Census and pipeline foundations
+
+- **Dates:** 26 December 2026 to 1 January 2027
+- **Goal:** Download Census 2021 economic activity and match it to the Nomis areas, then build the first pipeline: DuckDB staging tables, one analysis table per area and period, data-quality checks, and a single command that runs it all.
+- **Capacity:** 10 to 15 hours (New Year week).
+
+> Sprint 2 finished a day late, so this sprint starts on 26 December, not 25 December.
+
+### Planned issues
+
+| # | Issue | Req | Priority | Estimate (h) | Created | Status | Closed | Actual (h) |
+|---|---|---|---|---|---|---|---|---|
+| #6 | Census 2021 client and economic activity by local authority | FR-04, FR-05 | Must | 4 | 15 Dec | Open | | |
+| #12 | Load raw Nomis files into DuckDB staging tables | FR-06, NFR-01 | Must | 3 | 26 Dec | Open | | |
+| #13 | Build the analysis mart with one row per area and period | FR-06, FR-05, FR-09 | Must | 2.5 | 26 Dec | Open | | |
+| #14 | Add pandera data-quality checks to staging tables and the mart | FR-07, NFR-06 | Must | 2.5 | 26 Dec | Open | | |
+| #15 | Run the whole pipeline with `lle run` and record a run log | FR-08, NFR-01 | Should | 2.5 | 26 Dec | Open | | |
+
+**Planned total:** 14.5 hours, at the top of capacity. #15 is the first to carry over if the week runs short.
+
+**Order:** #6 and #12 can be done in either order; #13 needs #12; #14 needs #12 and #13; #15 comes last.
+
+**Out of this sprint:** Census age and sex breakdowns for the simulation (Sprint 6); filling in missing APS variances (Sprint 4).
+
+### Review
+
+Fill in on 1 January.
+
+- **Done:**
+- **Carried over, and why:**
+- **Added mid-sprint:**
+- **Estimate vs actual:**
+- **Went well:**
+- **Did not go well:**
+- **Change next sprint:**
+- **Release:** `v0.3`
+
 ---
 
 ## Change log
@@ -116,3 +153,4 @@ Written on 26 December.
 | 26 Dec 2026 | #8 closed (actual hours estimated afterwards). |
 | 26 Dec 2026 | #11 closed (actual hours estimated afterwards). |
 | 26 Dec 2026 | Sprint 2 review written; CI issue number corrected to #11. |
+| 26 Dec 2026 | Sprint 3 planned: #6 updated, #12 to #15 created. |
