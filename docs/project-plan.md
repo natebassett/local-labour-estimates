@@ -107,7 +107,7 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 
 | ID | Requirement | Priority | Sprint | Status |
 |---|---|---|---|---|
-| FR-09 | Direct estimates with variances derived from the published Confidence measure | Must | S2-S4 | Not started |
+| FR-09 | Direct estimates with variances derived from the published Confidence measure | Must | S2-S4 | In progress |
 | FR-10 | Variance smoothing, because published variances are themselves noisy and the model treats them as known | Should | S4 | Not started |
 | FR-11 | Fay-Herriot EBLUP using claimant count and Census covariates, with shrinkage diagnostics | Must | S4 | Not started |
 | FR-12 | MSE estimation for model estimates (analytic Prasad-Rao, with parametric bootstrap as a check) | Must | S4 | Not started |
@@ -146,7 +146,7 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 |---|---|---|---|---|---|
 | NFR-01 | Reproducibility | A fresh clone plus one command rebuilds all outputs from raw data; dependencies and random seeds are pinned | Run on a clean checkout and in CI | S3 | Not started |
 | NFR-02 | Transparency | README states what is real vs synthetic and what the author did; synthetic outputs are labelled where shown | Read the README and every chart title | S7 | Not started |
-| NFR-03 | Data governance | No raw or licensed data in the repo; licence recorded per source | `git ls-files` review; data-source table | S1 | Not started |
+| NFR-03 | Data governance | No raw or licensed data in the repo; licence recorded per source | `git ls-files` review; data-source table | S1 | Done |
 | NFR-04 | Packaging | Installable package (`pyproject.toml`, `src/` layout) with a command-line entry point | `pip install -e .` then run the command | S1 | Done |
 | NFR-05 | Code quality | Docstring on every module and function; comments on non-obvious steps; ruff lint and format pass; type hints on public functions | Ruff in pre-commit and CI | S1 | In progress |
 | NFR-06 | Testing | Known-answer unit tests for estimators; data tests for the pipeline; coverage of at least 80% on core modules | pytest with coverage in CI | S2-S9 | In progress |
@@ -155,7 +155,7 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 | NFR-09 | Portability | Docker image builds and runs the full pipeline | `docker build` and run | S8 | Not started |
 | NFR-10 | Orchestration | Pipeline steps run as a Prefect flow with retries and run history | Prefect run log | S9 | Not started |
 | NFR-11 | Observability | Structured logging; settings in a config file, not hard-coded | Inspect logs and config | S8 | Not started |
-| NFR-12 | Documentation | Data notes, data dictionary, methods note, decision log, architecture diagram | Files exist and are current | S1-S11 | Not started |
+| NFR-12 | Documentation | Data notes, data dictionary, methods note, decision log, architecture diagram | Files exist and are current | S1-S11 | In progress |
 | NFR-13 | Maintainability | A new teammate can run the project from a one-page quick start | Dry-run the quick start | S7 | Not started |
 | NFR-14 | Statistical honesty | Every estimate has an uncertainty measure; assumptions and limitations are documented | Methods note review | S3-S11 | Not started |
 | NFR-15 | Security | No secrets, tokens or credentials committed | Secret scan; `.gitignore` check | S1 | Not started |
@@ -173,7 +173,7 @@ Status as verified on 2026-12-11. Re-check each before relying on it. What was d
 | Census 2021, ONS API | Covariates (x), benchmark, simulation population | ONS API (beta) | Live; `ltla` and `ltla23` area types; `activity_last_week` variable | England and Wales only; self-reported; March 2021 reference week; definition differs from ILO; disclosure control |
 | Synthetic population and samples | Simulation study | Created by code in the repo | n/a | Built from Census tables; joint distributions assumed; always labelled synthetic |
 
-Licence terms (Open Government Licence for ONS and Nomis data) still need confirming on each dataset page. The Understanding Society teaching dataset was considered and dropped (see decision log).
+Licences are confirmed in the data notes: all ONS and Nomis sources are under the Open Government Licence. The Understanding Society teaching dataset was considered and dropped (see decision log).
 
 ## 8. Risks
 
