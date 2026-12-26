@@ -80,7 +80,7 @@ Written on 19 December.
 | #5 | Download ONS model-based unemployment estimates (`NM_127_1`) | FR-03 | Must | 1.5 | 15 Dec | Done | 26 Dec | 1 |
 | #7 | Write the estimand and period pairing, and a geography match across the Nomis sources | FR-05 | Must | 3 | 15 Dec | Done | 26 Dec | 2.5 |
 | #8 | Define the Confidence measures and read the ONS model-based methodology; start the data notes | FR-09, NFR-12 | Must | 3 | 15 Dec | Done | 26 Dec | 3 |
-| #10 | Run lint and tests in GitHub Actions on every push and pull request | NFR-07 | Must | 2 | 19 Dec | Done | 26 Dec | 1.5 |
+| #11 | Run lint and tests in GitHub Actions on every push and pull request | NFR-07 | Must | 2 | 19 Dec | Done | 26 Dec | 1.5 |
 
 **Planned total:** 13 hours. Estimates for carried-over issues are kept as first planned.
 
@@ -88,15 +88,15 @@ Written on 19 December.
 
 ### Review
 
-Fill in on 25 December.
+Written on 26 December.
 
-- **Done:**
-- **Carried over, and why:**
-- **Added mid-sprint:**
-- **Estimate vs actual:**
-- **Went well:**
-- **Did not go well:**
-- **Change next sprint:**
+- **Done:** all six planned issues: the three Nomis downloads (#3, #4, #5), the estimand, period pairing and geography match (#7), the Confidence measures, ONS method and licences (#8), and CI running lint and tests on GitHub (#11).
+- **Carried over, and why:** none. Census (#6) had already moved to Sprint 3 when this sprint was planned.
+- **Added mid-sprint:** none. The CI issue is #11 on GitHub, because number 10 was deleted; its merge commit refers to #10 by mistake, so #11 was closed by hand with a link to the merge.
+- **Estimate vs actual:** 13 h planned, about 11.5 h actual, estimated afterwards because time was still not logged. The sprint finished one day late, on 26 December.
+- **Went well:** every source was checked against the live API before its query was written, which caught two silent traps: `time` reading two values as a range, and a measures filter blanking half the APS rates. The 350 Great Britain areas match exactly across all three Nomis sources. CI is green on `development`.
+- **Did not go well:** time was not logged; the sprint ran a day over; an issue number was assumed instead of checked. The ONS method summary in the data notes still needs restating by the author before the presentation.
+- **Change next sprint:** log start and end times on each issue; check issue numbers on GitHub before using them in documents or commits.
 - **Release:** `v0.2`
 
 ---
@@ -114,4 +114,5 @@ Fill in on 25 December.
 | 26 Dec 2026 | #5 closed (actual hours estimated afterwards). |
 | 26 Dec 2026 | #7 closed (actual hours estimated afterwards). |
 | 26 Dec 2026 | #8 closed (actual hours estimated afterwards). |
-| 26 Dec 2026 | #10 closed (actual hours estimated afterwards). |
+| 26 Dec 2026 | #11 closed (actual hours estimated afterwards). |
+| 26 Dec 2026 | Sprint 2 review written; CI issue number corrected to #11. |
