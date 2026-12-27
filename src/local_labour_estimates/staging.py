@@ -101,7 +101,6 @@ STG_APS = NomisStagingTable(
         "DATE_NAME" AS period_name,
         "GEOGRAPHY_CODE" AS area_code,
         "GEOGRAPHY_NAME" AS area_name,
-        CAST("VARIABLE_CODE" AS INTEGER) AS variable_code,
         -- 20599 = the estimate itself (Nomis calls it "Variable"),
         -- 21001 = numerator, 21002 = denominator, 21003 = confidence.
         CAST("MEASURES" AS INTEGER) AS measure_code,
@@ -110,7 +109,13 @@ STG_APS = NomisStagingTable(
         "OBS_STATUS" AS status,
         "OBS_STATUS_NAME" AS status_name
     """,
-    fixed_values=_FREE_FOR_PUBLICATION,
+    fixed_values=MappingProxyType(
+        {
+            # Variable 83, unemployment rate aged 16+: the one the query asks for.
+            "VARIABLE": "83",
+            **_FREE_FOR_PUBLICATION,
+        }
+    ),
 )
 
 STG_CLAIMANT = NomisStagingTable(

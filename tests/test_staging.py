@@ -204,6 +204,14 @@ MODEL_BASED_ROWS = [
 ]
 
 
+# Fixture rows for each staging table, by table name.
+FIXTURE_ROWS = {
+    "stg_aps": APS_ROWS,
+    "stg_claimant": CLAIMANT_ROWS,
+    "stg_model_based": MODEL_BASED_ROWS,
+}
+
+
 def _write_raw(path: Path, rows: list[Row], *, row_count: int | None = None) -> Path:
     """Save rows as a raw Nomis CSV with its metadata, as a real download would be.
 
@@ -260,7 +268,6 @@ EXPECTED_COLUMNS = {
         ("period_name", "VARCHAR"),
         ("area_code", "VARCHAR"),
         ("area_name", "VARCHAR"),
-        ("variable_code", "INTEGER"),
         ("measure_code", "INTEGER"),
         ("measure_name", "VARCHAR"),
         ("value", "DOUBLE"),
@@ -325,7 +332,7 @@ def test_aps_values_are_renamed_and_typed(con: duckdb.DuckDBPyConnection, tmp_pa
 
     rows = _rows(con, "SELECT * FROM stg_aps WHERE area_code = 'E06000005' ORDER BY measure_code")
 
-    period_and_area = ("2026-06", "Jul 2025-Jun 2026", "E06000005", "Darlington", 83)
+    period_and_area = ("2026-06", "Jul 2025-Jun 2026", "E06000005", "Darlington")
     published = ("A", "Normal Value")
     assert rows == [
         (*period_and_area, 20599, "Variable", 5.7, *published),
@@ -473,18 +480,29 @@ def test_row_with_the_wrong_number_of_fields_fails(
 
 
 @pytest.mark.parametrize(
-    ("column", "value"),
-    [("GENDER", "1"), ("AGE", "22"), ("MEASURES", "20301"), ("OBS_CONF", None)],
+    ("table", "column", "value"),
+    [
+        (STG_APS, "VARIABLE", "84"),
+        (STG_CLAIMANT, "GENDER", "1"),
+        (STG_CLAIMANT, "AGE", "22"),
+        (STG_CLAIMANT, "MEASURES", "20301"),
+        (STG_MODEL_BASED, "OBS_CONF", None),
+    ],
+    ids=lambda param: param.name if isinstance(param, NomisStagingTable) else str(param),
 )
 def test_fixed_column_with_another_value_fails(
-    con: duckdb.DuckDBPyConnection, tmp_path: Path, column: str, value: str | None
+    con: duckdb.DuckDBPyConnection,
+    tmp_path: Path,
+    table: NomisStagingTable,
+    column: str,
+    value: str | None,
 ) -> None:
     """A column left out of staging must hold only its one allowed value, in every row."""
-    rows = [*CLAIMANT_ROWS, {**CLAIMANT_COUNT_ROW, column: value}]
-    path = _write_raw(tmp_path / "claimant.csv", rows)
+    rows = FIXTURE_ROWS[table.name]
+    path = _write_raw(tmp_path / "raw.csv", [*rows, {**rows[0], column: value}])
 
     with pytest.raises(ValueError, match=f"column {column} must always be"):
-        stage_table(con, STG_CLAIMANT, path)
+        stage_table(con, table, path)
 
 
 def test_row_count_differing_from_metadata_fails(

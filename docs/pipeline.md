@@ -37,7 +37,7 @@ Rules that apply to every staging table:
 
 ### `stg_aps`
 
-From `nomis/aps_unemployment_rate.csv` (Nomis `NM_17_5`). One row per period, area and measure.
+From `nomis/aps_unemployment_rate.csv` (Nomis `NM_17_5`). One row per period, area and measure, all for variable 83, "Unemployment rate - aged 16+".
 
 | Column | Type | Meaning | Raw column |
 |---|---|---|---|
@@ -45,7 +45,6 @@ From `nomis/aps_unemployment_rate.csv` (Nomis `NM_17_5`). One row per period, ar
 | `period_name` | VARCHAR | The period in words, for example `Jul 2025-Jun 2026` | `DATE_NAME` |
 | `area_code` | VARCHAR | Local authority code, April 2023 boundaries, for example `E06000005` | `GEOGRAPHY_CODE` |
 | `area_name` | VARCHAR | Local authority name, for example `Darlington` | `GEOGRAPHY_NAME` |
-| `variable_code` | INTEGER | APS variable: always 83, "Unemployment rate - aged 16+" | `VARIABLE_CODE` |
 | `measure_code` | INTEGER | 20599 = the rate (%); 21001 = numerator; 21002 = denominator; 21003 = confidence, the half-width of the approximate 95% interval in percentage points | `MEASURES` |
 | `measure_name` | VARCHAR | `Variable`, `Numerator`, `Denominator` or `Confidence` | `MEASURES_NAME` |
 | `value` | DOUBLE | The published value; NULL where none is published | `OBS_VALUE` |
@@ -91,12 +90,12 @@ Each was checked on the December 2026 downloads.
 
 | Raw columns | Why they are left out |
 |---|---|
-| `GEOGRAPHY`, `VARIABLE`, `MEASURE`, `ITEM` | Nomis internal IDs, one to one with the codes that are kept |
+| `GEOGRAPHY`, `MEASURE`, `ITEM` | Nomis internal IDs, one to one with the codes that are kept |
 | `DATE` | Identical to `DATE_CODE` |
-| `VARIABLE_NAME` (APS) | Always "Unemployment rate - aged 16+"; `variable_code` 83 says the same |
 | `DATE_NAME` (Claimant Count) | The month in words, which `month` gives |
 | `*_TYPE`, `*_TYPECODE`, `*_SORTORDER` | Display descriptors |
 | `URN`, `RECORD_OFFSET`, `RECORD_COUNT` | Record locators. The row count is checked against the metadata instead |
+| `VARIABLE` (APS), with its name and code columns | Fixed by the query. Every rebuild checks it is `83` |
 | `GENDER`, `AGE`, `MEASURES` (Claimant Count), with their name and code columns | Fixed by the query. Every rebuild checks they are `0`, `0` and `20100` |
 | `OBS_CONF`, `OBS_CONF_NAME` | Always `F`, free for publication. Every rebuild checks this |
 
