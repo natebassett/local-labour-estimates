@@ -117,6 +117,7 @@ def _download(source: str, *, data_dir: Path, refresh: bool) -> int:
                 census_query.area_type,
                 census_query.dimensions,
                 path,
+                expected_categories=census_query.expected_categories,
                 refresh=refresh,
             )
         else:

@@ -164,6 +164,7 @@ class FakeCensusDownloader:
         dimensions: Sequence[str],
         data_path: Path,
         *,
+        expected_categories: Mapping[str, int] | None = None,
         refresh: bool = False,
     ) -> dict[str, Any]:
         """Record the call and return metadata like the real function."""
@@ -173,6 +174,7 @@ class FakeCensusDownloader:
                 "area_type": area_type,
                 "dimensions": dimensions,
                 "data_path": data_path,
+                "expected_categories": expected_categories,
                 "refresh": refresh,
             }
         )
@@ -213,6 +215,7 @@ def test_download_census_uses_the_registered_query(
             "area_type": CENSUS_ECONOMIC_ACTIVITY.area_type,
             "dimensions": CENSUS_ECONOMIC_ACTIVITY.dimensions,
             "data_path": CENSUS_ECONOMIC_ACTIVITY.path(tmp_path),
+            "expected_categories": CENSUS_ECONOMIC_ACTIVITY.expected_categories,
             "refresh": False,
         }
     ]

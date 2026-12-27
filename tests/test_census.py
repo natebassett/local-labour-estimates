@@ -351,7 +351,7 @@ def test_download_records_the_request_and_table_size_in_metadata(tmp_path: Path)
     """Metadata says where the table came from and how big it is."""
     fake = FakeCensusApi.serving(make_table(areas=3, categories=4))
 
-    metadata = download(tmp_path / "table.json", fake)
+    metadata = download(tmp_path / "table.json", fake, expected_categories={DIMENSION: 4})
 
     assert metadata["source_url"] == build_observations_url("UR", "ltla23", (DIMENSION,))
     assert metadata["row_count"] == 12
@@ -387,6 +387,14 @@ def test_download_refresh_downloads_again(tmp_path: Path) -> None:
 
     assert len(second_fake.requests_made) == 1
     assert metadata["details"]["total_areas"] == 3
+
+
+def test_download_rejects_categories_that_differ_from_the_query(tmp_path: Path) -> None:
+    """A category missing from every area is caught by the expected count."""
+    fake = FakeCensusApi.serving(make_table(categories=11))
+
+    with pytest.raises(ValueError, match="Expected categories"):
+        download(tmp_path / "table.json", fake, expected_categories={DIMENSION: 12})
 
 
 def test_download_saves_nothing_when_the_response_is_rejected(tmp_path: Path) -> None:

@@ -135,6 +135,7 @@ def fetch_observations(
     dimensions: Sequence[str],
     *,
     session: HttpSession,
+    expected_categories: Mapping[str, int] | None = None,
 ) -> tuple[bytes, TableCounts]:
     """Download one Census 2021 table and check that it is complete.
 
@@ -147,6 +148,8 @@ def fetch_observations(
         area_type: Which areas, for example ``"ltla23"``.
         dimensions: Variables to cross-tabulate.
         session: Used to send the request.
+        expected_categories: Number of categories each dimension must have,
+            by dimension ID. None skips this check.
 
     Returns:
         The response body exactly as received, and the size of the table.
@@ -156,7 +159,8 @@ def fetch_observations(
             when the rate limit is exceeded.
         ValueError: If the response is not a JSON object, has no observations,
             has blocked areas, is missing areas or observations, or is not a
-            complete grid of areas and categories with a valid count in each.
+            complete grid of areas and categories with a valid count in each,
+            or its categories differ from ``expected_categories``.
     """
     url = build_observations_url(population_type, area_type, dimensions)
     response = session.get(url, timeout=REQUEST_TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
@@ -188,6 +192,10 @@ def fetch_observations(
         )
 
     counts = _count_complete_grid(observations, (area_type, *dimensions))
+    if expected_categories is not None and counts.categories != dict(expected_categories):
+        raise ValueError(
+            f"Expected categories {dict(expected_categories)}, got {counts.categories} from {url}"
+        )
     if counts.areas != total_areas:
         raise ValueError(
             f"Observations cover {counts.areas} areas, but the API reports {total_areas!r} "
@@ -284,6 +292,7 @@ def download_census(
     dimensions: Sequence[str],
     data_path: Path,
     *,
+    expected_categories: Mapping[str, int] | None = None,
     refresh: bool = False,
     session: HttpSession | None = None,
 ) -> dict[str, Any]:
@@ -295,6 +304,8 @@ def download_census(
         dimensions: Variables to cross-tabulate.
         data_path: Where to save the JSON, for example
             ``data/raw/census/economic_activity_ltla23.json``.
+        expected_categories: Number of categories each dimension must have,
+            by dimension ID. None skips this check.
         refresh: Download again even if a complete copy already exists.
         session: Used to send the request. A new ``requests.Session`` is
             created, and closed, if none is given.
@@ -313,7 +324,11 @@ def download_census(
 
     with session_or_new(session) as active_session:
         content, counts = fetch_observations(
-            population_type, area_type, dimensions, session=active_session
+            population_type,
+            area_type,
+            dimensions,
+            session=active_session,
+            expected_categories=expected_categories,
         )
 
     return save_raw(

@@ -155,6 +155,13 @@ def test_census_query_uses_usual_residents_on_2023_local_authorities() -> None:
 def test_census_query_uses_the_12_category_economic_activity_variable() -> None:
     """The 12-category variable separates the unemployed and active full-time students."""
     assert CENSUS_ECONOMIC_ACTIVITY.dimensions == ("economic_activity_status_12a",)
+    assert CENSUS_ECONOMIC_ACTIVITY.expected_categories == {"economic_activity_status_12a": 12}
+
+
+def test_census_expected_categories_cannot_be_changed_at_run_time() -> None:
+    """The expected counts are read-only, like the Nomis parameters."""
+    with pytest.raises(TypeError):
+        CENSUS_ECONOMIC_ACTIVITY.expected_categories["sex"] = 2  # type: ignore[index]
 
 
 def test_census_query_path_is_inside_the_census_folder() -> None:

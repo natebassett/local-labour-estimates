@@ -62,6 +62,8 @@ class CensusQuery:
         area_type: Which areas, for example ``"ltla23"`` (2023 local authorities).
         dimensions: Variables to cross-tabulate, in order, for example
             ``("economic_activity_status_12a",)``.
+        expected_categories: Number of categories each dimension must have,
+            by dimension ID, so a category missing from every area is caught.
         filename: Name of the raw JSON file inside ``<data dir>/census/``.
         description: One line saying what the file contains.
     """
@@ -70,6 +72,7 @@ class CensusQuery:
     population_type: str
     area_type: str
     dimensions: tuple[str, ...]
+    expected_categories: Mapping[str, int]
     filename: str
     description: str
 
@@ -231,6 +234,7 @@ CENSUS_ECONOMIC_ACTIVITY = CensusQuery(
     # totals without the student split, and its 3-category version only
     # splits employed from not employed, which gives no unemployment rate.
     dimensions=("economic_activity_status_12a",),
+    expected_categories=MappingProxyType({"economic_activity_status_12a": 12}),
     filename="economic_activity_ltla23.json",
     description="Census 2021 economic activity (12 categories), local authorities (April 2023).",
 )
