@@ -22,12 +22,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
-import requests
-
 from local_labour_estimates.ingest.http_common import (
     REQUEST_TIMEOUT_SECONDS,
     USER_AGENT,
     HttpSession,
+    session_or_new,
 )
 from local_labour_estimates.ingest.raw_store import raw_exists, read_metadata, save_raw
 
@@ -183,24 +182,24 @@ def download_dataset(
             ``data/raw/nomis/aps_unemployment.csv``.
         refresh: Download again even if a complete copy already exists.
         session: Used to send the requests. A new ``requests.Session`` is
-            created if none is given.
+            created, and closed, if none is given.
         page_size: Rows requested per page, at most 25,000.
 
     Returns:
         The metadata for the saved file, whether newly downloaded or cached.
+
+    Raises:
+        requests.RequestException: If a request fails or Nomis returns an
+            error status.
+        ValueError: If the query is malformed or a page fails its checks.
     """
     if raw_exists(data_path) and not refresh:
         logger.info("%s: using saved copy at %s", dataset_id, data_path)
         return read_metadata(data_path)
 
-    if session is None:
-        with requests.Session() as new_session:
-            content, row_count, pages = fetch_csv(
-                dataset_id, params, session=new_session, page_size=page_size
-            )
-    else:
+    with session_or_new(session) as active_session:
         content, row_count, pages = fetch_csv(
-            dataset_id, params, session=session, page_size=page_size
+            dataset_id, params, session=active_session, page_size=page_size
         )
 
     return save_raw(

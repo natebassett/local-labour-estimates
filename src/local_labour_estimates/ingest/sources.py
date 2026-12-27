@@ -1,9 +1,9 @@
 """The exact queries used to download each source.
 
-Each source is described as data (a ``NomisQuery``) rather than as code, so
-adding a source means adding one definition here. Every choice in a query is a
-methodological decision, so each one is explained beside it, with the date it
-was checked against the live API.
+Each source is described as data (a ``NomisQuery`` or a ``CensusQuery``)
+rather than as code, so adding a source means adding one definition here. Every
+choice in a query is a methodological decision, so each one is explained beside
+it, with the date it was checked against the live API.
 """
 
 from __future__ import annotations
@@ -46,6 +46,42 @@ class NomisQuery:
             The file path, for example ``data/raw/nomis/aps_unemployment_rate.csv``.
         """
         return data_dir / "nomis" / self.filename
+
+
+@dataclass(frozen=True)
+class CensusQuery:
+    """One Census 2021 table from the ONS API, and where it is saved.
+
+    Attributes:
+        name: Short identifier used on the command line, for example ``"census"``.
+        population_type: Who is counted, for example ``"UR"`` (all usual residents).
+        area_type: Which areas, for example ``"ltla23"`` (2023 local authorities).
+        dimensions: Variables to cross-tabulate, in order, for example
+            ``("economic_activity_status_12a",)``.
+        expected_categories: Number of categories each dimension must have,
+            by dimension ID.
+        filename: Name of the raw JSON file inside ``<data dir>/census/``.
+        description: One line saying what the file contains.
+    """
+
+    name: str
+    population_type: str
+    area_type: str
+    dimensions: tuple[str, ...]
+    expected_categories: Mapping[str, int]
+    filename: str
+    description: str
+
+    def path(self, data_dir: Path = RAW_DATA_DIR) -> Path:
+        """Return where this query's raw JSON is saved.
+
+        Args:
+            data_dir: Root folder for raw data.
+
+        Returns:
+            The file path, for example ``data/raw/census/economic_activity_ltla23.json``.
+        """
+        return data_dir / "census" / self.filename
 
 
 def month_codes(start: str, end: str) -> str:
@@ -172,4 +208,24 @@ MODEL_BASED_UNEMPLOYMENT = NomisQuery(
 # Every Nomis query, by name, for the command line.
 NOMIS_QUERIES: Mapping[str, NomisQuery] = MappingProxyType(
     {query.name: query for query in (APS_UNEMPLOYMENT, CLAIMANT_COUNT, MODEL_BASED_UNEMPLOYMENT)}
+)
+
+# Census 2021 economic activity, the benchmark for the Census validation.
+# Choices and check dates: see data-notes section 1.1.
+CENSUS_ECONOMIC_ACTIVITY = CensusQuery(
+    name="census",
+    population_type="UR",  # All usual residents.
+    # Same April 2023 boundaries as the Nomis queries, so the codes match.
+    area_type="ltla23",
+    # 12a is the most detailed version, so 4a, 7a and 10a can be rebuilt by
+    # summing, and its extra categories are candidate covariates.
+    dimensions=("economic_activity_status_12a",),
+    expected_categories=MappingProxyType({"economic_activity_status_12a": 12}),
+    filename="economic_activity_ltla23.json",
+    description="Census 2021 economic activity (12 categories), local authorities (April 2023).",
+)
+
+# Every Census query, by name, for the command line.
+CENSUS_QUERIES: Mapping[str, CensusQuery] = MappingProxyType(
+    {query.name: query for query in (CENSUS_ECONOMIC_ACTIVITY,)}
 )

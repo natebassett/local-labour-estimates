@@ -16,8 +16,9 @@ from pathlib import Path
 import requests
 
 from local_labour_estimates import __version__
+from local_labour_estimates.ingest.census import download_census
 from local_labour_estimates.ingest.nomis import download_dataset
-from local_labour_estimates.ingest.sources import NOMIS_QUERIES, RAW_DATA_DIR
+from local_labour_estimates.ingest.sources import CENSUS_QUERIES, NOMIS_QUERIES, RAW_DATA_DIR
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,9 +48,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     download.add_argument(
         "source",
-        # Choices come from the query registry, so a new source appears here
+        # Choices come from the query registries, so a new source appears here
         # automatically and a misspelt one is rejected with a usage error.
-        choices=sorted(NOMIS_QUERIES),
+        choices=sorted([*NOMIS_QUERIES, *CENSUS_QUERIES]),
         help="which source to download",
     )
     download.add_argument(
@@ -98,17 +99,32 @@ def _download(source: str, *, data_dir: Path, refresh: bool) -> int:
     """Download one registered source and report where it was saved.
 
     Args:
-        source: Name of a query in ``NOMIS_QUERIES``.
+        source: Name of a query in ``NOMIS_QUERIES`` or ``CENSUS_QUERIES``.
         data_dir: Root folder for raw data.
         refresh: Download again even if a saved copy exists.
 
     Returns:
         0 on success, 1 if the download failed.
     """
-    query = NOMIS_QUERIES[source]
-    path = query.path(data_dir)
     try:
-        metadata = download_dataset(query.dataset_id, query.params, path, refresh=refresh)
+        # argparse has already checked the name, and no name is in both registries.
+        if source in CENSUS_QUERIES:
+            census_query = CENSUS_QUERIES[source]
+            path = census_query.path(data_dir)
+            metadata = download_census(
+                census_query.population_type,
+                census_query.area_type,
+                census_query.dimensions,
+                path,
+                expected_categories=census_query.expected_categories,
+                refresh=refresh,
+            )
+        else:
+            nomis_query = NOMIS_QUERIES[source]
+            path = nomis_query.path(data_dir)
+            metadata = download_dataset(
+                nomis_query.dataset_id, nomis_query.params, path, refresh=refresh
+            )
     except (requests.RequestException, ValueError) as error:
         # Expected failures (network problems, bad responses) get a one-line
         # message instead of a traceback; anything else is a bug and should show one.

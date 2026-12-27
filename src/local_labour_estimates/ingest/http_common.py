@@ -1,4 +1,4 @@
-"""Request settings and types shared by every client that downloads data.
+"""Request settings, types and helpers shared by every client that downloads data.
 
 The Nomis and Census clients send requests the same way: one at a time, with a
 timeout, and with a User-Agent that names the project but no person. Defining
@@ -8,8 +8,11 @@ session for either client.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any, Protocol
+
+import requests
 
 from local_labour_estimates import __version__
 
@@ -31,3 +34,21 @@ class HttpSession(Protocol):
     def get(self, url: str, *, timeout: float, headers: Mapping[str, str]) -> Any:
         """Send a GET request and return a response with ``content`` and ``raise_for_status``."""
         ...
+
+
+@contextmanager
+def session_or_new(session: HttpSession | None) -> Iterator[HttpSession]:
+    """Yield the given session, or a new ``requests.Session`` that is closed afterwards.
+
+    Args:
+        session: A session to reuse, or None to create one.
+
+    Yields:
+        The session to send requests with. A given session is left open, as
+        its caller owns it.
+    """
+    if session is not None:
+        yield session
+        return
+    with requests.Session() as new_session:
+        yield new_session

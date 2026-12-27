@@ -8,13 +8,17 @@ from pathlib import Path
 
 import pytest
 
+from local_labour_estimates.ingest.census import build_observations_url
 from local_labour_estimates.ingest.nomis import build_data_url
 from local_labour_estimates.ingest.sources import (
     APS_UNEMPLOYMENT,
+    CENSUS_ECONOMIC_ACTIVITY,
+    CENSUS_QUERIES,
     CLAIMANT_COUNT,
     MODEL_BASED_UNEMPLOYMENT,
     NOMIS_QUERIES,
     RAW_DATA_DIR,
+    CensusQuery,
     NomisQuery,
     month_codes,
 )
@@ -137,3 +141,55 @@ def test_model_based_query_keeps_count_rate_and_confidence() -> None:
 def test_registry_lists_every_query_once() -> None:
     """Each query is reachable from the command line by a unique name."""
     assert sorted(NOMIS_QUERIES) == ["aps", "claimant", "model-based"]
+
+
+# --- Census 2021 -------------------------------------------------------------
+
+
+def test_census_query_uses_usual_residents_on_2023_local_authorities() -> None:
+    """Usual residents on the April 2023 boundaries, so codes match the Nomis sources."""
+    assert CENSUS_ECONOMIC_ACTIVITY.population_type == "UR"
+    assert CENSUS_ECONOMIC_ACTIVITY.area_type == "ltla23"
+
+
+def test_census_query_uses_the_12_category_economic_activity_variable() -> None:
+    """The 12-category variable separates the unemployed and active full-time students."""
+    assert CENSUS_ECONOMIC_ACTIVITY.dimensions == ("economic_activity_status_12a",)
+    assert CENSUS_ECONOMIC_ACTIVITY.expected_categories == {"economic_activity_status_12a": 12}
+
+
+def test_census_expected_categories_cannot_be_changed_at_run_time() -> None:
+    """The expected counts are read-only, like the Nomis parameters."""
+    with pytest.raises(TypeError):
+        CENSUS_ECONOMIC_ACTIVITY.expected_categories["sex"] = 2  # type: ignore[index]
+
+
+def test_census_query_path_is_inside_the_census_folder() -> None:
+    """Raw Census files sit apart from the Nomis files, under the raw data folder."""
+    assert CENSUS_ECONOMIC_ACTIVITY.path() == (
+        RAW_DATA_DIR / "census" / "economic_activity_ltla23.json"
+    )
+    assert CENSUS_ECONOMIC_ACTIVITY.path(Path("elsewhere")) == Path(
+        "elsewhere/census/economic_activity_ltla23.json"
+    )
+
+
+@pytest.mark.parametrize("query", list(CENSUS_QUERIES.values()), ids=list(CENSUS_QUERIES))
+def test_every_census_query_builds_a_valid_url(query: CensusQuery) -> None:
+    """Each registered Census query passes the URL builder's checks."""
+    url = build_observations_url(query.population_type, query.area_type, query.dimensions)
+
+    assert url.startswith(
+        f"https://api.beta.ons.gov.uk/v1/population-types/{query.population_type}/"
+        "census-observations?"
+    )
+
+
+def test_census_registry_lists_every_query_once() -> None:
+    """The Census query is reachable from the command line by its name."""
+    assert sorted(CENSUS_QUERIES) == ["census"]
+
+
+def test_source_names_are_unique_across_registries() -> None:
+    """No name is in both registries, so each command-line name means one source."""
+    assert NOMIS_QUERIES.keys().isdisjoint(CENSUS_QUERIES)
