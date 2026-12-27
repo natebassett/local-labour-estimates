@@ -41,7 +41,7 @@ From `nomis/aps_unemployment_rate.csv` (Nomis `NM_17_5`). One row per period, ar
 
 | Column | Type | Meaning | Raw column |
 |---|---|---|---|
-| `period_code` | VARCHAR | 12-month period, coded by its last month: `2026-06` is July 2025 to June 2026 | `DATE_CODE` |
+| `period_end` | DATE | First day of the 12-month period's last month: `2026-06-01` for July 2025 to June 2026. Nomis codes the period as `2026-06`. Compares directly with `stg_claimant.month` | `DATE_CODE` |
 | `period_name` | VARCHAR | The period in words, for example `Jul 2025-Jun 2026` | `DATE_NAME` |
 | `area_code` | VARCHAR | Local authority code, April 2023 boundaries, for example `E06000005` | `GEOGRAPHY_CODE` |
 | `area_name` | VARCHAR | Local authority name, for example `Darlington` | `GEOGRAPHY_NAME` |
@@ -72,7 +72,7 @@ From `nomis/model_based_unemployment.csv` (Nomis `NM_127_1`). One row per period
 
 | Column | Type | Meaning | Raw column |
 |---|---|---|---|
-| `period_code` | VARCHAR | 12-month period, the same codes as `stg_aps` | `DATE_CODE` |
+| `period_end` | DATE | First day of the period's last month, as in `stg_aps` | `DATE_CODE` |
 | `period_name` | VARCHAR | The period in words | `DATE_NAME` |
 | `area_code` | VARCHAR | Local authority code, April 2023 boundaries | `GEOGRAPHY_CODE` |
 | `area_name` | VARCHAR | Local authority name | `GEOGRAPHY_NAME` |

@@ -264,7 +264,7 @@ def _rows(con: duckdb.DuckDBPyConnection, sql: str) -> list[tuple]:
 
 EXPECTED_COLUMNS = {
     "stg_aps": [
-        ("period_code", "VARCHAR"),
+        ("period_end", "DATE"),
         ("period_name", "VARCHAR"),
         ("area_code", "VARCHAR"),
         ("area_name", "VARCHAR"),
@@ -285,7 +285,7 @@ EXPECTED_COLUMNS = {
         ("status_name", "VARCHAR"),
     ],
     "stg_model_based": [
-        ("period_code", "VARCHAR"),
+        ("period_end", "DATE"),
         ("period_name", "VARCHAR"),
         ("area_code", "VARCHAR"),
         ("area_name", "VARCHAR"),
@@ -332,7 +332,7 @@ def test_aps_values_are_renamed_and_typed(con: duckdb.DuckDBPyConnection, tmp_pa
 
     rows = _rows(con, "SELECT * FROM stg_aps WHERE area_code = 'E06000005' ORDER BY measure_code")
 
-    period_and_area = ("2026-06", "Jul 2025-Jun 2026", "E06000005", "Darlington")
+    period_and_area = (date(2026, 6, 1), "Jul 2025-Jun 2026", "E06000005", "Darlington")
     published = ("A", "Normal Value")
     assert rows == [
         (*period_and_area, 20599, "Variable", 5.7, *published),
@@ -447,13 +447,18 @@ def test_malformed_value_fails_instead_of_becoming_null(
         stage_table(con, STG_APS, path)
 
 
-def test_malformed_month_fails(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:
-    """A month that is not shaped like '2020-04' is an error."""
-    row = {**CLAIMANT_COUNT_ROW, "DATE_CODE": "2020-04-15"}
-    path = _write_raw(tmp_path / "claimant.csv", [row])
+@pytest.mark.parametrize(
+    "table", NOMIS_STAGING_TABLES, ids=[table.name for table in NOMIS_STAGING_TABLES]
+)
+def test_malformed_period_or_month_fails(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path, table: NomisStagingTable
+) -> None:
+    """A date code that is not shaped like '2020-04' is an error."""
+    row = {**FIXTURE_ROWS[table.name][0], "DATE_CODE": "2020-04-15"}
+    path = _write_raw(tmp_path / "raw.csv", [row])
 
     with pytest.raises(duckdb.InvalidInputException, match="2020-04-15"):
-        stage_table(con, STG_CLAIMANT, path)
+        stage_table(con, table, path)
 
 
 def test_missing_column_fails(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:

@@ -95,9 +95,10 @@ STG_APS = NomisStagingTable(
     name="stg_aps",
     query=APS_UNEMPLOYMENT,
     columns="""
-        -- A 12-month period is coded by its last month: '2026-06' is
-        -- July 2025 to June 2026.
-        "DATE_CODE" AS period_code,
+        -- Nomis codes a 12-month period by its last month ('2026-06' is July
+        -- 2025 to June 2026). period_end is that month's first day, matching
+        -- stg_claimant.month, and strptime fails on any other shape.
+        CAST(strptime("DATE_CODE", '%Y-%m') AS DATE) AS period_end,
         "DATE_NAME" AS period_name,
         "GEOGRAPHY_CODE" AS area_code,
         "GEOGRAPHY_NAME" AS area_name,
@@ -151,8 +152,8 @@ STG_MODEL_BASED = NomisStagingTable(
     name="stg_model_based",
     query=MODEL_BASED_UNEMPLOYMENT,
     columns="""
-        -- Same 12-month period codes as APS.
-        "DATE_CODE" AS period_code,
+        -- Same period dates as stg_aps.
+        CAST(strptime("DATE_CODE", '%Y-%m') AS DATE) AS period_end,
         "DATE_NAME" AS period_name,
         "GEOGRAPHY_CODE" AS area_code,
         "GEOGRAPHY_NAME" AS area_name,
