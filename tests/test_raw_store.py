@@ -11,7 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from local_labour_estimates.ingest.raw_store import metadata_path, raw_exists, save_raw
+from local_labour_estimates.ingest.raw_store import (
+    metadata_path,
+    raw_exists,
+    read_metadata,
+    save_raw,
+)
 
 CONTENT = b"GEOGRAPHY_CODE,OBS_VALUE\nE06000005,5.7\n"
 FIXED_TIME = datetime(2026, 12, 15, 9, 30, tzinfo=UTC)
@@ -88,3 +93,20 @@ def test_timestamp_without_timezone_is_rejected(tmp_path: Path) -> None:
             row_count=1,
             retrieved_at=datetime(2026, 12, 15, 9, 30),
         )
+
+
+def test_read_metadata_returns_what_save_raw_wrote(tmp_path: Path) -> None:
+    """Reading the record back gives exactly the metadata ``save_raw`` returned."""
+    data_path = tmp_path / "aps.csv"
+    written = save_raw(CONTENT, data_path, source_url="https://example.org", row_count=1)
+
+    assert read_metadata(data_path) == written
+
+
+def test_read_metadata_fails_when_the_download_never_finished(tmp_path: Path) -> None:
+    """A data file without its metadata is incomplete, so reading it is an error."""
+    data_path = tmp_path / "aps.csv"
+    data_path.write_bytes(CONTENT)
+
+    with pytest.raises(FileNotFoundError):
+        read_metadata(data_path)

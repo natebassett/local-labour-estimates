@@ -51,6 +51,22 @@ def raw_exists(data_path: Path) -> bool:
     return data_path.is_file() and metadata_path(data_path).is_file()
 
 
+def read_metadata(data_path: Path) -> dict[str, Any]:
+    """Read the metadata record saved beside a raw data file.
+
+    Args:
+        data_path: Path of the raw data file, not of its metadata file.
+
+    Returns:
+        The metadata exactly as ``save_raw`` wrote it.
+
+    Raises:
+        FileNotFoundError: If there is no metadata file, which means the
+            download never finished.
+    """
+    return json.loads(metadata_path(data_path).read_text(encoding="utf-8"))
+
+
 def save_raw(
     content: bytes,
     data_path: Path,

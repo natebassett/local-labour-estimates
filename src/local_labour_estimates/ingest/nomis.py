@@ -15,18 +15,21 @@ checked 15 December 2026:
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 from urllib.parse import urlencode
 
 import requests
 
-from local_labour_estimates import __version__
-from local_labour_estimates.ingest.raw_store import metadata_path, raw_exists, save_raw
+from local_labour_estimates.ingest.http_common import (
+    REQUEST_TIMEOUT_SECONDS,
+    USER_AGENT,
+    HttpSession,
+)
+from local_labour_estimates.ingest.raw_store import raw_exists, read_metadata, save_raw
 
 logger = logging.getLogger(__name__)
 
@@ -34,13 +37,6 @@ NOMIS_DATASET_URL = "https://www.nomisweb.co.uk/api/v01/dataset"
 
 # Largest page Nomis allows for anonymous use.
 MAX_ROWS_PER_REQUEST = 25_000
-
-# Seconds to wait for a response before giving up, so a stalled request
-# fails with an error instead of hanging forever.
-REQUEST_TIMEOUT_SECONDS = 60
-
-# Identifies the project without any personal details.
-USER_AGENT = f"local-labour-estimates/{__version__}"
 
 # Nomis dataset IDs look like NM_17_5: "NM", the dataset number, the version.
 _DATASET_ID_PATTERN = re.compile(r"NM_\d+_\d+")
@@ -51,18 +47,6 @@ _PAGING_PARAMS = frozenset({"recordoffset", "recordlimit"})
 # Account identifiers must never appear in a URL: URLs are saved in metadata
 # and may be logged, so a key placed there would leak.
 _SECRET_PARAMS = frozenset({"uid", "signature"})
-
-
-class HttpSession(Protocol):
-    """Anything with a ``requests``-style ``get`` method.
-
-    ``requests.Session`` matches this. Tests pass a small fake instead, so they
-    never call the real API.
-    """
-
-    def get(self, url: str, *, timeout: float, headers: Mapping[str, str]) -> Any:
-        """Send a GET request and return a response with ``content`` and ``raise_for_status``."""
-        ...
 
 
 def build_data_url(
@@ -207,7 +191,7 @@ def download_dataset(
     """
     if raw_exists(data_path) and not refresh:
         logger.info("%s: using saved copy at %s", dataset_id, data_path)
-        return json.loads(metadata_path(data_path).read_text(encoding="utf-8"))
+        return read_metadata(data_path)
 
     if session is None:
         with requests.Session() as new_session:
