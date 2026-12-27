@@ -116,4 +116,11 @@ Staged on 27 December 2026 from the downloads of 19 and 26 December. All three t
 
 ## 6. Known limits
 
-- DuckDB's `CAST` to INTEGER rounds a decimal such as `8.5` instead of failing. Codes in the Nomis files are whole numbers; the allowed code values will be checked by the data-quality checks (#14).
+Staging checks each file's shape, not every value. These load without an error:
+
+- `CAST` to DOUBLE accepts `NaN`, `inf` and `-inf`.
+- `CAST` to INTEGER accepts `1e3`, `0x10` and `1_000` as numbers, and rounds `8.5` to 9 instead of failing.
+- A blank key column (period, month, area or code) loads as NULL.
+- A header-only file whose metadata records a `row_count` of 0 builds an empty table.
+
+None of these occurs in the December 2026 downloads. The data-quality checks (#14) will check for non-null keys, finite values, allowed codes and non-empty tables.

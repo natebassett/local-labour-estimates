@@ -21,7 +21,8 @@ Nomis internal ID or label that repeats a kept code (for example ``GEOGRAPHY``
 and ``DATE``), a display descriptor (``*_TYPE``, ``*_TYPECODE``,
 ``*_SORTORDER``), a record locator (``URN``, ``RECORD_OFFSET``,
 ``RECORD_COUNT``), or a column whose single allowed value is checked on every
-rebuild. ``docs/pipeline.md`` describes every kept column.
+rebuild. ``docs/pipeline.md`` describes every kept column, and section 6 lists
+the values staging lets through.
 """
 
 from __future__ import annotations
