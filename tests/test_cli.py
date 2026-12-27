@@ -13,7 +13,11 @@ import requests
 
 from local_labour_estimates import __version__, cli
 from local_labour_estimates.cli import main
-from local_labour_estimates.ingest.sources import APS_UNEMPLOYMENT
+from local_labour_estimates.ingest.sources import (
+    APS_UNEMPLOYMENT,
+    CENSUS_ECONOMIC_ACTIVITY,
+    CensusQuery,
+)
 
 
 def test_version_flag_prints_version_and_exits_successfully(
@@ -144,3 +148,94 @@ def test_download_failure_reports_error_and_returns_one(
 
     assert exit_code == 1
     assert "lle: downloading aps failed: no network" in capsys.readouterr().err
+
+
+# --- lle download census -----------------------------------------------------
+
+
+class FakeCensusDownloader:
+    """Stands in for ``download_census``, recording how it was called."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        """Optionally fail with ``error`` instead of returning metadata."""
+        self.error = error
+        self.calls: list[dict[str, Any]] = []
+
+    def __call__(
+        self, query: CensusQuery, data_dir: Path, *, refresh: bool = False
+    ) -> dict[str, Any]:
+        """Record the call and return metadata like the real function."""
+        self.calls.append({"query": query, "data_dir": data_dir, "refresh": refresh})
+        if self.error is not None:
+            raise self.error
+        return {"row_count": 3816, "retrieved_at": "2026-12-27T10:00:00+00:00"}
+
+
+@pytest.fixture
+def fake_census_downloader(monkeypatch: pytest.MonkeyPatch) -> FakeCensusDownloader:
+    """Replace the real Census downloader inside the CLI for one test."""
+    fake = FakeCensusDownloader()
+    monkeypatch.setattr(cli, "download_census", fake)
+    return fake
+
+
+def test_download_lists_nomis_and_census_sources(capsys: pytest.CaptureFixture[str]) -> None:
+    """``lle download --help`` offers every source from both registries, sorted."""
+    with pytest.raises(SystemExit) as exit_info:
+        main(["download", "--help"])
+
+    assert exit_info.value.code == 0
+    assert "{aps,census,claimant,model-based}" in capsys.readouterr().out
+
+
+def test_download_census_uses_the_registered_query(
+    fake_census_downloader: FakeCensusDownloader,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """``lle download census`` downloads the Census query into the chosen data folder."""
+    exit_code = main(["download", "census", "--data-dir", str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake_census_downloader.calls == [
+        {"query": CENSUS_ECONOMIC_ACTIVITY, "data_dir": tmp_path, "refresh": False}
+    ]
+    assert capsys.readouterr().out.startswith(
+        f"census: 3816 rows in {CENSUS_ECONOMIC_ACTIVITY.path(tmp_path)} "
+    )
+
+
+def test_each_source_goes_to_its_own_client(
+    fake_downloader: FakeDownloader, fake_census_downloader: FakeCensusDownloader
+) -> None:
+    """Census names reach only the Census client, and Nomis names only the Nomis one."""
+    main(["download", "census"])
+    main(["download", "aps"])
+
+    assert [call["query"].name for call in fake_census_downloader.calls] == ["census"]
+    assert [call["dataset_id"] for call in fake_downloader.calls] == [APS_UNEMPLOYMENT.dataset_id]
+
+
+def test_download_census_refresh_flag_is_passed_on(
+    fake_census_downloader: FakeCensusDownloader,
+) -> None:
+    """``--refresh`` asks the Census downloader to ignore a saved copy."""
+    main(["download", "census", "--refresh"])
+
+    assert fake_census_downloader.calls[0]["refresh"] is True
+
+
+def test_download_census_failure_reports_error_and_returns_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A rejected Census response gives a one-line message and exit code 1."""
+    monkeypatch.setattr(
+        cli,
+        "download_census",
+        FakeCensusDownloader(error=ValueError("Expected no blocked areas, got 2")),
+    )
+
+    exit_code = main(["download", "census"])
+
+    assert exit_code == 1
+    assert "lle: downloading census failed: Expected no blocked areas" in capsys.readouterr().err
