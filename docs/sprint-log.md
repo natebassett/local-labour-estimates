@@ -116,8 +116,11 @@ Written on 26 December.
 | #13 | Build the analysis mart with one row per area and period | FR-06, FR-05, FR-09 | Must | 2.5 | 26 Dec | Open | | |
 | #14 | Add pandera data-quality checks to staging tables and the mart | FR-07, NFR-06 | Must | 2.5 | 26 Dec | Open | | |
 | #15 | Run the whole pipeline with `lle run` and record a run log | FR-08, NFR-01 | Should | 2.5 | 26 Dec | Open | | |
+| #16 | Make code comments concise and move explanations into the docs | NFR-04, NFR-12 | Should | 2.5 | 27 Dec | Open | | |
 
 **Planned total:** 14.5 hours, at the top of capacity. #15 is the first to carry over if the week runs short.
+
+**Added mid-sprint:** #16 (2.5 h), at the owner's request, done after #6 and #12 and before #13. #13 also gained the Census staging and columns, with its estimate kept.
 
 **Order:** #6 and #12 can be done in either order; #13 needs #12; #14 needs #12 and #13; #15 comes last.
 
