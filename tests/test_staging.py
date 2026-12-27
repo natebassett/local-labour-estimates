@@ -2,9 +2,9 @@
 
 Every test writes small fixture CSVs into pytest's ``tmp_path`` with the real
 Nomis header and quoting, and saves them with ``save_raw`` so they carry
-metadata like a real download. The published rows are Darlington's real values
-for July 2025 to June 2026; the blank rows are modelled on real ones. Nothing
-reads the real data folder, and every database is in memory.
+metadata like a real download. Every fixture row is a real row from the
+December 2026 downloads; a test that needs a bad or unusual value changes one
+field of a real row. Nothing reads the real data folder.
 """
 
 import csv
@@ -158,47 +158,111 @@ def _blank(row: Row, status: str) -> Row:
     return {**row, "OBS_VALUE": None, "OBS_STATUS": status, "OBS_STATUS_NAME": STATUS_NAMES[status]}
 
 
-def _in_area(row: Row, code: str, name: str) -> Row:
-    """Return a copy of ``row`` for another local authority."""
-    return {**row, "GEOGRAPHY_CODE": code, "GEOGRAPHY_NAME": name}
+def _area(nomis_id: str, code: str, name: str, sort_order: int) -> Row:
+    """Return the geography fields Nomis gives one local authority."""
+    return {
+        "GEOGRAPHY": nomis_id,
+        "GEOGRAPHY_NAME": name,
+        "GEOGRAPHY_CODE": code,
+        "GEOGRAPHY_SORTORDER": sort_order,
+    }
 
 
-# A handful of rows per file: Darlington's published values, then blanks.
+def _record(urn: str, offset: int) -> Row:
+    """Return the record locator fields of one Nomis row."""
+    return {"URN": urn, "RECORD_OFFSET": offset}
+
+
+_APS_CONFIDENCE = {"MEASURES": "21003", "MEASURES_NAME": "Confidence"}
+_MODEL_BASED_CONFIDENCE = {"MEASURES": "20701", "MEASURES_NAME": "Confidence"}
+
+# Darlington's published values, then real blanks from the same period.
 APS_ROWS = [
     APS_RATE,
-    {**APS_RATE, "MEASURES": "21001", "MEASURES_NAME": "Numerator", "OBS_VALUE": 3000},
-    {**APS_RATE, "MEASURES": "21002", "MEASURES_NAME": "Denominator", "OBS_VALUE": 52700},
-    {**APS_RATE, "MEASURES": "21003", "MEASURES_NAME": "Confidence", "OBS_VALUE": 2.2},
-    # Rate published but its interval unreliable, so the confidence is blank.
+    {
+        **APS_RATE,
+        "MEASURES": "21001",
+        "MEASURES_NAME": "Numerator",
+        "OBS_VALUE": 3000,
+        **_record("Nm-17d5d32422e0d1778384901d16b4d21001", 4217),
+    },
+    {
+        **APS_RATE,
+        "MEASURES": "21002",
+        "MEASURES_NAME": "Denominator",
+        "OBS_VALUE": 52700,
+        **_record("Nm-17d5d32422e0d1778384901d16b4d21002", 4218),
+    },
+    {
+        **APS_RATE,
+        **_APS_CONFIDENCE,
+        "OBS_VALUE": 2.2,
+        **_record("Nm-17d5d32422e0d1778384901d16b4d21003", 4219),
+    },
     _blank(
-        _in_area(
-            {**APS_RATE, "MEASURES": "21003", "MEASURES_NAME": "Confidence"},
-            "E06000050",
-            "Cheshire West and Chester",
-        ),
+        {
+            **APS_RATE,
+            **_area("1778384942", "E06000049", "Cheshire East", 16),
+            **_APS_CONFIDENCE,
+            **_record("Nm-17d5d32422e0d1778384942d16b4d21003", 4267),
+        },
         "G",
     ),
-    _blank(_in_area(APS_RATE, "E07000117", "Burnley"), "F"),
-    _blank(_in_area(APS_RATE, "E06000053", "Isles of Scilly"), "Q"),
+    _blank(
+        {
+            **APS_RATE,
+            **_area("1778384913", "E06000017", "Rutland", 64),
+            **_record("Nm-17d5d32422e0d1778384913d16b4d20599", 4456),
+        },
+        "F",
+    ),
+    _blank(
+        {
+            **APS_RATE,
+            **_area("1778384946", "E06000053", "Isles of Scilly", 277),
+            **_record("Nm-17d5d32422e0d1778384946d16b4d20599", 5308),
+        },
+        "Q",
+    ),
 ]
 
 CLAIMANT_ROWS = [
     CLAIMANT_COUNT_ROW,
     CLAIMANT_RATE,
-    {**CLAIMANT_COUNT_ROW, "DATE": "2020-04", "DATE_CODE": "2020-04", "DATE_NAME": "April 2020"},
-    # Isles of Scilly has no economically active denominator, so no rate.
-    _blank(_in_area(CLAIMANT_RATE, "E06000053", "Isles of Scilly"), "Q"),
+    {
+        **CLAIMANT_COUNT_ROW,
+        "DATE": "2020-04",
+        "DATE_NAME": "April 2020",
+        "DATE_CODE": "2020-04",
+        "DATE_SORTORDER": 0,
+        "OBS_VALUE": 4565,
+        **_record("Nm-162d1d32324e1d1778384901d0d0d0d1d20100", 12),
+    },
+    _blank(
+        {
+            **CLAIMANT_RATE,
+            **_area("1778384946", "E06000053", "Isles of Scilly", 277),
+            **_record("Nm-162d1d32422e1d1778384946d0d0d0d3d20100", 32240),
+        },
+        "Q",
+    ),
 ]
 
 MODEL_BASED_ROWS = [
     MODEL_BASED_RATE,
-    {**MODEL_BASED_RATE, "MEASURES": "20701", "MEASURES_NAME": "Confidence", "OBS_VALUE": 1.3},
+    {
+        **MODEL_BASED_RATE,
+        **_MODEL_BASED_CONFIDENCE,
+        "OBS_VALUE": 1.3,
+        **_record("Nm-127d1d32422e0d1778384901d2d20701", 4219),
+    },
     _blank(
-        _in_area(
-            {**MODEL_BASED_RATE, "MEASURES": "20701", "MEASURES_NAME": "Confidence"},
-            "E06000047",
-            "County Durham",
-        ),
+        {
+            **MODEL_BASED_RATE,
+            **_area("1778384941", "E06000047", "County Durham", 5),
+            **_MODEL_BASED_CONFIDENCE,
+            **_record("Nm-127d1d32422e0d1778384941d2d20701", 4223),
+        },
         "Q",
     ),
 ]
@@ -403,10 +467,10 @@ def test_blank_values_become_null_and_keep_their_status(
     assert row == (None, status, STATUS_NAMES[status])
 
 
-def test_only_rows_with_a_non_normal_status_are_null(
+def test_mixed_file_keeps_values_and_blanks_become_null(
     con: duckdb.DuckDBPyConnection, data_dir: Path
 ) -> None:
-    """In a mixed file, only the rows with a non-normal status are NULL."""
+    """In files mixing published and blank values, only the blanks become NULL."""
     stage_nomis(con, data_dir)
 
     counts = _rows(
