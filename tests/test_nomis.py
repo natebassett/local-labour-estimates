@@ -13,9 +13,9 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 import requests
 
+from local_labour_estimates.ingest.http_common import USER_AGENT
 from local_labour_estimates.ingest.nomis import (
     MAX_ROWS_PER_REQUEST,
-    USER_AGENT,
     build_data_url,
     download_dataset,
     fetch_csv,
