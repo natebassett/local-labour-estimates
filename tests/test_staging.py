@@ -1,10 +1,8 @@
 """Tests for loading raw Nomis files into DuckDB staging tables.
 
-Every test writes small fixture CSVs into pytest's ``tmp_path`` with the real
-Nomis header and quoting, and saves them with ``save_raw`` so they carry
-metadata like a real download. Every fixture row is a real row from the
-December 2026 downloads; a test that needs a bad or unusual value changes one
-field of a real row. Nothing reads the real data folder.
+Fixtures are small CSVs in ``tmp_path``, written in the Nomis format with ``save_raw``
+metadata. Every fixture row is a real row from the December 2026 downloads; tests that
+need a bad value change one field.
 """
 
 import csv
@@ -33,9 +31,7 @@ from local_labour_estimates.staging import (
     stage_table,
 )
 
-# One fixture row: column name to value. Text is str and numbers are int or
-# float, so the fixture writer can quote them the way Nomis does; None is a
-# blank field.
+# Column name to value: str is quoted text, int or float a bare number, None a blank.
 Row = dict[str, str | int | float | None]
 
 _DARLINGTON: Row = {
@@ -63,7 +59,7 @@ _PUBLISHED: Row = {
     "OBS_CONF_NAME": "Free (free for publication)",
 }
 
-# Status names exactly as Nomis gives them, for every status in the real files.
+# Status names as Nomis gives them, for every status in the real files.
 STATUS_NAMES = {
     "B": "These figures are suppressed as statistically unreliable",
     "F": "Estimate and confidence interval not available since the group sample size is "
@@ -277,20 +273,18 @@ FIXTURE_ROWS = {
 
 
 def _write_raw(path: Path, rows: list[Row], *, row_count: int | None = None) -> Path:
-    """Save rows as a raw Nomis CSV with its metadata, as a real download would be.
+    """Save rows as a raw Nomis CSV with metadata, as a real download would be.
 
     Args:
         path: Where to save the CSV.
-        rows: Data rows. The first row's keys give the header.
-        row_count: Row count to record in the metadata. Defaults to the true
-            count; tests of the count check pass a wrong one.
+        rows: Data rows; the first row's keys give the header.
+        row_count: Count to record in the metadata. Defaults to the true count.
 
     Returns:
         ``path``, so a test can write and use a file in one line.
     """
     buffer = io.StringIO()
-    # QUOTE_STRINGS quotes text but not numbers, and writes None as an empty,
-    # unquoted field: the same format Nomis uses.
+    # Quotes text, leaves numbers bare and writes None as an empty field, like Nomis.
     writer = csv.writer(buffer, quoting=csv.QUOTE_STRINGS, lineterminator="\n")
     writer.writerow(rows[0])
     writer.writerows(row.values() for row in rows)

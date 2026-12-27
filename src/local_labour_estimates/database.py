@@ -1,9 +1,7 @@
 """Open the project's DuckDB database and run work on it in transactions.
 
-All tables built from the raw files (staging tables now, the analysis mart
-later) live in one local DuckDB file, so each pipeline step reads what the step
-before it wrote. The file is rebuilt from the raw data, so it is never
-committed: ``*.duckdb`` is git-ignored.
+Every pipeline table lives in one local, git-ignored DuckDB file, rebuilt from
+the raw data. See docs/pipeline.md, sections 2 and 5.
 """
 
 from __future__ import annotations
@@ -14,8 +12,7 @@ from pathlib import Path
 
 import duckdb
 
-# Default location of the database, relative to the project root, like
-# RAW_DATA_DIR. Kept apart from data/raw/ because it is derived, not evidence.
+# Relative to the project root, like RAW_DATA_DIR.
 DATABASE_PATH = Path("data/processed/local_labour.duckdb")
 
 
@@ -26,10 +23,9 @@ def connect(path: Path = DATABASE_PATH) -> duckdb.DuckDBPyConnection:
         path: Location of the database file.
 
     Returns:
-        An open connection. Close it when finished, or use it in a ``with``
-        block, so the file is released for other processes.
+        An open connection. Close it, or use it in a ``with`` block, when done.
     """
-    # DuckDB creates a missing database file, but not missing parent folders.
+    # DuckDB creates a missing file, but not missing folders.
     path.parent.mkdir(parents=True, exist_ok=True)
     return duckdb.connect(path)
 
@@ -51,8 +47,7 @@ def transaction(con: duckdb.DuckDBPyConnection) -> Iterator[None]:
     try:
         yield
     except BaseException:
-        # Roll back explicitly: commit() after a failed statement also rolls
-        # back, but silently.
+        # Explicit, because commit() after a failed statement rolls back silently.
         con.rollback()
         raise
     else:

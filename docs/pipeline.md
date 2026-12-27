@@ -16,7 +16,7 @@ Each layer is built only from the one before it, so the whole database can be de
 
 ## 2. Database
 
-All tables live in one DuckDB file, `data/processed/local_labour.duckdb`, relative to the project root. It is derived data, so it is git-ignored (`*.duckdb`) and never committed. `local_labour_estimates.database.connect()` opens it and creates the folder if needed.
+All tables live in one DuckDB file, `data/processed/local_labour.duckdb`, relative to the project root. It is derived data, so it is git-ignored and never committed, along with DuckDB's write-ahead log (`*.duckdb.wal`) and the folder it spills to when short of memory (`*.duckdb.tmp/`). `local_labour_estimates.database.connect()` opens it and creates the folder if needed, and `transaction(con)` runs a block of work as one change (section 5).
 
 Until `lle run` exists (#15), build the staging tables from the project root with:
 
@@ -30,7 +30,7 @@ Rules that apply to every staging table:
 
 - **Nothing is filtered or adjusted.** Every raw row becomes one row, and values are as published. The 11 Northern Ireland areas stay in `stg_claimant`; matching areas across sources is the mart's job.
 - **Blank values are NULL, never zero.** Nomis leaves a value blank when it does not publish it, and the status says why (see [data notes, section 6.2](data-notes.md#62-status-codes)). In the real files every blank has a status other than `A`, and every `A` row has a value.
-- **Malformed values fail.** Every column is read as text and converted with `CAST`, which raises an error on a value that does not fit its type. A row with the wrong number of fields, or a missing column, also fails.
+- **Malformed values fail.** Every column is read as text and converted with `CAST`, which raises an error on a value that does not fit its type (`TRY_CAST` would turn it into NULL without a word). A date code not shaped like `2020-04`, a row with the wrong number of fields, or a missing column also fails. Section 7 lists the unusual values that still load.
 - **Row counts are checked.** Each table's row count must equal the `row_count` in its raw file's metadata.
 - **Dropped columns are checked.** A column left out because every row should hold one value is checked to hold only that value (section 4).
 - **Rebuilds replace, all or none.** Tables are rebuilt with `CREATE OR REPLACE TABLE`, so running twice gives the same result. `stage_nomis` first checks that every download is complete, listing each `lle download` still needed, then rebuilds all three tables in one transaction: they always come from the same downloads, and if any file fails, none of the tables change. `stage_table` rebuilds a single table the same way.
@@ -95,11 +95,29 @@ Each was checked on the December 2026 downloads.
 | `DATE_NAME` (Claimant Count) | The month in words, which `month` gives |
 | `*_TYPE`, `*_TYPECODE`, `*_SORTORDER` | Display descriptors |
 | `URN`, `RECORD_OFFSET`, `RECORD_COUNT` | Record locators. The row count is checked against the metadata instead |
-| `VARIABLE` (APS), with its name and code columns | Fixed by the query. Every rebuild checks it is `83` |
-| `GENDER`, `AGE`, `MEASURES` (Claimant Count), with their name and code columns | Fixed by the query. Every rebuild checks they are `0`, `0` and `20100` |
-| `OBS_CONF`, `OBS_CONF_NAME` | Always `F`, free for publication. Every rebuild checks this |
+| `VARIABLE` (APS), with its name and code columns | Fixed by the query. Every rebuild checks it is `83`, the unemployment rate aged 16+ |
+| `GENDER`, `AGE`, `MEASURES` (Claimant Count), with their name and code columns | Fixed by the query. Every rebuild checks they are `0` (all genders), `0` (all ages 16+) and `20100` (the value, not a percent) |
+| `OBS_CONF`, `OBS_CONF_NAME` | Always `F`, free for publication. Every rebuild checks this, so a value that may not be published cannot reach published results unnoticed |
 
-## 5. Results on the real files
+## 5. How staging reads a file
+
+`_build_table` in `staging.py` builds each table in five steps:
+
+1. Read the raw CSV once into a temporary text table, `raw_csv`, private to the connection.
+2. Check the fixed-value columns (section 4).
+3. Create the staging table from it with `CREATE OR REPLACE TABLE`, renaming and casting each column.
+4. Drop the temporary table.
+5. Check the row count against the metadata (`check_row_count`, reusable for other sources).
+
+Choices, checked against DuckDB 2.0.1:
+
+- **The CSV format is written out, not detected:** `header = true, delim = ',', quote = '"', escape = '"', skip = 0, nullstr = '', all_varchar = true`. Left to detect where the data starts, DuckDB read a file with one over-long row as if it started at that row, and returned no rows and no error. With `skip = 0` and a fixed dialect, a row with too many or too few fields is an error.
+- **Text first, then `CAST`.** `all_varchar` reads every column as text; each table's column list casts it explicitly. Date codes are parsed with `strptime(..., '%Y-%m')`, which fails on any other shape, such as `2020-04-15` or `2020-13`. A blank field (`nullstr = ''`) is read as NULL.
+- **The file path is a bound parameter** (`read_csv(?, ...)`), so quotes, spaces or brackets in a path cannot break the SQL. DuckDB 2.0.1 binds parameters inside `read_csv`; the 2.0 documentation does not say so either way, so a test covers it. Table and column names cannot be parameters; they come only from the definitions in `staging.py`, never from input.
+- **Fixed-value checks use `IS DISTINCT FROM`,** so a blank fails too; `<>` would skip it. The allowed values are written out in `staging.py`, not read from the query, so changing a query makes staging fail until its definition is updated.
+- **Transactions.** `database.transaction` commits when the block finishes and rolls back on any error, including Ctrl+C. It rolls back explicitly because DuckDB's `commit()` after a failed statement also rolls back, but silently. Transactions cannot be nested.
+
+## 6. Results on the real files
 
 Staged on 27 December 2026 from the downloads of 19 and 26 December. All three tables build in about 0.2 seconds.
 
@@ -114,7 +132,7 @@ Staged on 27 December 2026 from the downloads of 19 and 26 December. All three t
 - Spot check, Darlington (`E06000005`), July 2025 to June 2026: APS rate 5.7, numerator 3,000, denominator 52,700, confidence 2.2; model-based rate 5.3, confidence 1.3.
 - Status `H`, "Estimate is less than 500", appears on two APS numerators in 2021 periods (Na h-Eileanan Siar and Clackmannanshire). Like the other non-`A` statuses, its value is NULL.
 
-## 6. Known limits
+## 7. Known limits
 
 Staging checks each file's shape, not every value. These load without an error:
 
