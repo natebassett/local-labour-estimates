@@ -1,9 +1,9 @@
 """The exact queries used to download each source.
 
-Each source is described as data (a ``NomisQuery``) rather than as code, so
-adding a source means adding one definition here. Every choice in a query is a
-methodological decision, so each one is explained beside it, with the date it
-was checked against the live API.
+Each source is described as data (a ``NomisQuery`` or a ``CensusQuery``)
+rather than as code, so adding a source means adding one definition here. Every
+choice in a query is a methodological decision, so each one is explained beside
+it, with the date it was checked against the live API.
 """
 
 from __future__ import annotations
@@ -46,6 +46,43 @@ class NomisQuery:
             The file path, for example ``data/raw/nomis/aps_unemployment_rate.csv``.
         """
         return data_dir / "nomis" / self.filename
+
+
+@dataclass(frozen=True)
+class CensusQuery:
+    """One Census 2021 table from the ONS API, and where it is saved.
+
+    A Census table counts people for every combination of an area and the
+    categories of one or more variables, so it is chosen by population, area
+    type and variables rather than by a dataset ID.
+
+    Attributes:
+        name: Short identifier used on the command line, for example ``"census"``.
+        population_type: Who is counted, for example ``"UR"`` (all usual residents).
+        area_type: Which areas, for example ``"ltla23"`` (2023 local authorities).
+        dimensions: Variables to cross-tabulate, in order, for example
+            ``("economic_activity_status_12a",)``.
+        filename: Name of the raw JSON file inside ``<data dir>/census/``.
+        description: One line saying what the file contains.
+    """
+
+    name: str
+    population_type: str
+    area_type: str
+    dimensions: tuple[str, ...]
+    filename: str
+    description: str
+
+    def path(self, data_dir: Path = RAW_DATA_DIR) -> Path:
+        """Return where this query's raw JSON is saved.
+
+        Args:
+            data_dir: Root folder for raw data.
+
+        Returns:
+            The file path, for example ``data/raw/census/economic_activity_ltla23.json``.
+        """
+        return data_dir / "census" / self.filename
 
 
 def month_codes(start: str, end: str) -> str:
@@ -172,4 +209,33 @@ MODEL_BASED_UNEMPLOYMENT = NomisQuery(
 # Every Nomis query, by name, for the command line.
 NOMIS_QUERIES: Mapping[str, NomisQuery] = MappingProxyType(
     {query.name: query for query in (APS_UNEMPLOYMENT, CLAIMANT_COUNT, MODEL_BASED_UNEMPLOYMENT)}
+)
+
+# Census 2021: economic activity of usual residents, the benchmark for the
+# Census validation. England and Wales only, as Scotland held its census in
+# 2022. Checked against the live ONS API on 27 December 2026.
+CENSUS_ECONOMIC_ACTIVITY = CensusQuery(
+    name="census",
+    # All usual residents, the main Census population base. Economic activity
+    # applies from age 16; the "Does not apply" category holds exactly the
+    # residents aged 15 and under (checked by cross-tabulating with age).
+    population_type="UR",
+    # 2023 lower tier local authorities: 318 areas (England 296, Wales 22), on
+    # the same April 2023 boundaries as the Nomis queries, so the codes match
+    # without re-mapping. "ltla" (331 areas) has the boundaries from before
+    # the April 2023 reorganisations.
+    area_type="ltla23",
+    # Economic activity status, 12 categories. It counts the unemployed and
+    # keeps economically active full-time students separate, so the rate can
+    # be worked out with or without them. "activity_last_week" gives the same
+    # totals without the student split, and its 3-category version only
+    # splits employed from not employed, which gives no unemployment rate.
+    dimensions=("economic_activity_status_12a",),
+    filename="economic_activity_ltla23.json",
+    description="Census 2021 economic activity (12 categories), local authorities (April 2023).",
+)
+
+# Every Census query, by name, for the command line.
+CENSUS_QUERIES: Mapping[str, CensusQuery] = MappingProxyType(
+    {query.name: query for query in (CENSUS_ECONOMIC_ACTIVITY,)}
 )

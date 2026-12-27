@@ -4,6 +4,7 @@ If one of these fails, a query has changed. That may be intended, but it is a
 methodological change, so the reason should be recorded in the data notes.
 """
 
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,8 @@ import pytest
 from local_labour_estimates.ingest.nomis import build_data_url
 from local_labour_estimates.ingest.sources import (
     APS_UNEMPLOYMENT,
+    CENSUS_ECONOMIC_ACTIVITY,
+    CENSUS_QUERIES,
     CLAIMANT_COUNT,
     MODEL_BASED_UNEMPLOYMENT,
     NOMIS_QUERIES,
@@ -137,3 +140,43 @@ def test_model_based_query_keeps_count_rate_and_confidence() -> None:
 def test_registry_lists_every_query_once() -> None:
     """Each query is reachable from the command line by a unique name."""
     assert sorted(NOMIS_QUERIES) == ["aps", "claimant", "model-based"]
+
+
+# --- Census 2021 -------------------------------------------------------------
+
+
+def test_census_query_uses_usual_residents_on_2023_local_authorities() -> None:
+    """Usual residents on the April 2023 boundaries, so codes match the Nomis sources."""
+    assert CENSUS_ECONOMIC_ACTIVITY.population_type == "UR"
+    assert CENSUS_ECONOMIC_ACTIVITY.area_type == "ltla23"
+
+
+def test_census_query_uses_the_12_category_economic_activity_variable() -> None:
+    """The 12-category variable separates the unemployed and active full-time students."""
+    assert CENSUS_ECONOMIC_ACTIVITY.dimensions == ("economic_activity_status_12a",)
+
+
+def test_census_query_path_is_inside_the_census_folder() -> None:
+    """Raw Census files sit apart from the Nomis files, under the raw data folder."""
+    assert CENSUS_ECONOMIC_ACTIVITY.path() == (
+        RAW_DATA_DIR / "census" / "economic_activity_ltla23.json"
+    )
+    assert CENSUS_ECONOMIC_ACTIVITY.path(Path("elsewhere")) == Path(
+        "elsewhere/census/economic_activity_ltla23.json"
+    )
+
+
+def test_census_query_cannot_be_changed_at_run_time() -> None:
+    """The shared Census query is frozen, so one caller cannot alter another's download."""
+    with pytest.raises(FrozenInstanceError):
+        CENSUS_ECONOMIC_ACTIVITY.area_type = "ltla"  # type: ignore[misc]
+
+
+def test_census_registry_lists_every_query_once() -> None:
+    """The Census query is reachable from the command line by its name."""
+    assert sorted(CENSUS_QUERIES) == ["census"]
+
+
+def test_source_names_are_unique_across_registries() -> None:
+    """No name is in both registries, so each command-line name means one source."""
+    assert NOMIS_QUERIES.keys().isdisjoint(CENSUS_QUERIES)
