@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from local_labour_estimates.ingest.census import build_observations_url
 from local_labour_estimates.ingest.nomis import build_data_url
 from local_labour_estimates.ingest.sources import (
     APS_UNEMPLOYMENT,
@@ -18,6 +19,7 @@ from local_labour_estimates.ingest.sources import (
     MODEL_BASED_UNEMPLOYMENT,
     NOMIS_QUERIES,
     RAW_DATA_DIR,
+    CensusQuery,
     NomisQuery,
     month_codes,
 )
@@ -170,6 +172,17 @@ def test_census_query_cannot_be_changed_at_run_time() -> None:
     """The shared Census query is frozen, so one caller cannot alter another's download."""
     with pytest.raises(FrozenInstanceError):
         CENSUS_ECONOMIC_ACTIVITY.area_type = "ltla"  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("query", list(CENSUS_QUERIES.values()), ids=list(CENSUS_QUERIES))
+def test_every_census_query_builds_a_valid_url(query: CensusQuery) -> None:
+    """Each registered Census query passes the URL builder's checks."""
+    url = build_observations_url(query.population_type, query.area_type, query.dimensions)
+
+    assert url.startswith(
+        f"https://api.beta.ons.gov.uk/v1/population-types/{query.population_type}/"
+        "census-observations?"
+    )
 
 
 def test_census_registry_lists_every_query_once() -> None:

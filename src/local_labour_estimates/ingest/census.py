@@ -1,0 +1,318 @@
+"""Download Census 2021 tables from the ONS API as JSON.
+
+Census 2021 counts for England and Wales come from the ONS API's "create a
+custom dataset" endpoint, which cross-tabulates a population by area and by
+one or more variables. The response is saved exactly as received; reading and
+reshaping it happen later in the pipeline.
+
+Facts from the ONS developer hub, checked 27 December 2026:
+
+- Tables are at ``/population-types/<population type>/census-observations``,
+  with an ``area-type`` and a comma-separated list of ``dimensions``. Only
+  population types of type "microdata", such as ``UR``, can be used
+  (https://developer.ons.gov.uk/createyourowndataset/).
+- The API allows 120 requests per 10 seconds and 200 per minute. Beyond that
+  it answers 429 Too Many Requests with a Retry-After header
+  (https://developer.ons.gov.uk/bots/). A download here is a single request.
+- ONS withholds a custom table for areas where it fails disclosure checks
+  ("Protecting personal data in Census 2021 results", ONS, 2023):
+  https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/methodologies/protectingpersonaldataincensus2021results
+
+Facts from the live API, checked the same day:
+
+- One response holds the whole table, with no paging. A query that would
+  return too many rows is refused with 403, not split into pages.
+- The response is a JSON object with ``observations`` and the counts
+  ``total_observations``, ``total_areas``, ``areas_returned`` and
+  ``blocked_areas``. ``blocked_areas`` appears to count the withheld areas.
+- Each observation lists one option per dimension, the area first, followed
+  by the count of people.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
+
+import requests
+
+from local_labour_estimates.ingest.http_common import (
+    REQUEST_TIMEOUT_SECONDS,
+    USER_AGENT,
+    HttpSession,
+)
+from local_labour_estimates.ingest.raw_store import raw_exists, read_metadata, save_raw
+from local_labour_estimates.ingest.sources import CensusQuery
+
+logger = logging.getLogger(__name__)
+
+CENSUS_API_URL = "https://api.beta.ons.gov.uk/v1"
+
+# Identifiers are checked before they go into a URL, so a typo fails here with
+# a clear message rather than as an unexplained API error.
+# Microdata population types are upper case, for example "UR" or "UR_HH".
+_POPULATION_TYPE_PATTERN = re.compile(r"[A-Z]+(?:_[A-Z]+)*")
+# Area types are lower case letters and digits, for example "ltla23" or "ctry".
+_AREA_TYPE_PATTERN = re.compile(r"[a-z][a-z0-9]*")
+# Dimensions are lower case words joined by single underscores, for example
+# "economic_activity_status_12a".
+_DIMENSION_PATTERN = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
+
+
+@dataclass(frozen=True)
+class TableCounts:
+    """The size of a downloaded Census table, recorded in its metadata.
+
+    Attributes:
+        observations: Number of observations (cells) in the table.
+        areas: Number of distinct areas.
+        categories: Number of distinct categories of each requested
+            dimension, by dimension ID.
+    """
+
+    observations: int
+    areas: int
+    categories: Mapping[str, int]
+
+
+def build_observations_url(population_type: str, area_type: str, dimensions: Sequence[str]) -> str:
+    """Build the URL for one Census 2021 table.
+
+    Every query covers the whole area type; filtering to particular areas is
+    not needed here, so it is not supported. Dimensions keep the order given,
+    because each observation lists them in that order. The same arguments
+    always give the same URL, which keeps saved metadata comparable.
+
+    Args:
+        population_type: Who is counted, for example ``"UR"``.
+        area_type: Which areas, for example ``"ltla23"``.
+        dimensions: Variables to cross-tabulate, for example
+            ``("economic_activity_status_12a",)``.
+
+    Returns:
+        The full request URL.
+
+    Raises:
+        TypeError: If ``dimensions`` is a single string rather than a
+            sequence of names, a slip that is easy to make with a
+            one-item tuple.
+        ValueError: If an identifier is malformed, no dimension is given, or
+            a dimension is given twice.
+    """
+    if not _POPULATION_TYPE_PATTERN.fullmatch(population_type):
+        raise ValueError(
+            f"Not a Census population type: {population_type!r}. Expected a form like 'UR'."
+        )
+    if not _AREA_TYPE_PATTERN.fullmatch(area_type):
+        raise ValueError(f"Not a Census area type: {area_type!r}. Expected a form like 'ltla23'.")
+    if isinstance(dimensions, str):
+        raise TypeError(f"dimensions must be a sequence of names, not the string {dimensions!r}.")
+    if not dimensions:
+        raise ValueError("Give at least one dimension.")
+    for dimension in dimensions:
+        if not _DIMENSION_PATTERN.fullmatch(dimension):
+            raise ValueError(
+                f"Not a Census dimension: {dimension!r}. "
+                "Expected a form like 'economic_activity_status_12a'."
+            )
+    if len(set(dimensions)) != len(dimensions):
+        raise ValueError(f"Each dimension can be given only once, got {list(dimensions)}.")
+
+    # Keep commas unescaped: the API takes a comma-separated list, and it is
+    # easier to read in saved metadata.
+    query = urlencode({"area-type": area_type, "dimensions": ",".join(dimensions)}, safe=",")
+    return f"{CENSUS_API_URL}/population-types/{population_type}/census-observations?{query}"
+
+
+def fetch_observations(
+    population_type: str,
+    area_type: str,
+    dimensions: Sequence[str],
+    *,
+    session: HttpSession,
+) -> tuple[bytes, TableCounts]:
+    """Download one Census 2021 table and check that it is complete.
+
+    A table is only usable if every area has a count for every category. A
+    missing cell would later be mistaken for a real zero, or would drop an
+    area silently, so an incomplete response is refused rather than saved.
+
+    Args:
+        population_type: Who is counted, for example ``"UR"``.
+        area_type: Which areas, for example ``"ltla23"``.
+        dimensions: Variables to cross-tabulate.
+        session: Used to send the request.
+
+    Returns:
+        The response body exactly as received, and the size of the table.
+
+    Raises:
+        requests.HTTPError: If the API returns an error status, such as 429
+            when the rate limit is exceeded.
+        ValueError: If the response is not JSON, has no observations, has
+            blocked areas, is missing areas or observations, or is not a
+            complete grid of areas and categories.
+    """
+    url = build_observations_url(population_type, area_type, dimensions)
+    response = session.get(url, timeout=REQUEST_TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
+    response.raise_for_status()
+
+    # A body that is not JSON raises json.JSONDecodeError, a kind of
+    # ValueError, so it fails like any other bad response.
+    body = json.loads(response.content)
+    if not isinstance(body, dict) or not body.get("observations"):
+        raise ValueError(f"No observations in the response from {url}")
+    observations = body["observations"]
+
+    # .get() rather than [], so a missing count fails the check below with a
+    # clear message instead of a KeyError.
+    total_areas = body.get("total_areas")
+    if body.get("blocked_areas") != 0:
+        # Blocked areas are withheld for disclosure control, so the table
+        # would have holes where those areas should be.
+        raise ValueError(f"Expected no blocked areas, got {body.get('blocked_areas')!r} from {url}")
+    if body.get("areas_returned") != total_areas:
+        raise ValueError(
+            f"Only {body.get('areas_returned')!r} of {total_areas!r} areas were returned from {url}"
+        )
+    if len(observations) != body.get("total_observations"):
+        raise ValueError(
+            f"Got {len(observations)} of {body.get('total_observations')!r} observations from {url}"
+        )
+
+    counts = _count_complete_grid(observations, (area_type, *dimensions))
+    if counts.areas != total_areas:
+        raise ValueError(
+            f"Observations cover {counts.areas} areas, but the API reports {total_areas!r} "
+            f"for {url}"
+        )
+
+    logger.info(
+        "Census %s by %s: %d observations, %d areas",
+        population_type,
+        area_type,
+        counts.observations,
+        counts.areas,
+    )
+    return response.content, counts
+
+
+def _count_complete_grid(
+    observations: Sequence[Any], expected_dimensions: tuple[str, ...]
+) -> TableCounts:
+    """Check that the observations form a complete grid, and measure it.
+
+    The grid is complete when there is exactly one observation for every
+    combination of the options seen in each dimension. With one variable, that
+    means every area has a count for every category: 318 areas x 12
+    categories = 3,816 observations for the economic activity table.
+
+    An area or category missing from the whole table cannot be seen this way.
+    Missing areas are caught by comparing with the API's area count, and the
+    category counts are returned so they are recorded in the metadata.
+
+    Args:
+        observations: The ``observations`` list from the response.
+        expected_dimensions: The dimension IDs each observation should list,
+            in order: the area type first, then the requested dimensions.
+
+    Returns:
+        The size of the table.
+
+    Raises:
+        ValueError: If an observation is malformed or lists other dimensions,
+            or if any combination is missing or repeated.
+    """
+    # One key per observation: its option in each dimension, for example
+    # ("E06000001", "4") for Hartlepool, category 4.
+    keys: list[tuple[str, ...]] = []
+    try:
+        for observation in observations:
+            entries = observation["dimensions"]
+            found = tuple(entry["dimension_id"] for entry in entries)
+            if found != expected_dimensions:
+                raise ValueError(
+                    f"An observation has dimensions {found}, expected {expected_dimensions}."
+                )
+            keys.append(tuple(entry["option_id"] for entry in entries))
+    except (KeyError, TypeError) as error:
+        # A changed response format would otherwise surface as a bare
+        # KeyError; reporting it as a bad response keeps failures consistent.
+        raise ValueError(f"Unexpected observation format: {error!r}") from error
+
+    # Distinct options in each dimension: for one variable, areas and categories.
+    sizes = [len({key[position] for key in keys}) for position in range(len(expected_dimensions))]
+    expected = math.prod(sizes)
+    distinct = len(set(keys))
+    # Checking both the total and the distinct count catches a missing cell
+    # hidden by a repeated one.
+    if len(keys) != expected or distinct != expected:
+        raise ValueError(
+            f"Expected one observation for each of the {expected} combinations "
+            f"({' x '.join(map(str, sizes))}), got {len(keys)} observations, "
+            f"{distinct} of them distinct."
+        )
+
+    return TableCounts(
+        observations=len(keys),
+        areas=sizes[0],
+        categories=dict(zip(expected_dimensions[1:], sizes[1:], strict=True)),
+    )
+
+
+def download_census(
+    query: CensusQuery,
+    data_dir: Path,
+    *,
+    refresh: bool = False,
+    session: HttpSession | None = None,
+) -> dict[str, Any]:
+    """Download a Census table to a raw JSON file, unless it is already saved.
+
+    Args:
+        query: Which table to download, and where it is saved.
+        data_dir: Root folder for raw data; the file goes in its ``census/``
+            folder.
+        refresh: Download again even if a complete copy already exists.
+        session: Used to send the request. A new ``requests.Session`` is
+            created if none is given.
+
+    Returns:
+        The metadata for the saved file, whether newly downloaded or cached.
+    """
+    data_path = query.path(data_dir)
+    if raw_exists(data_path) and not refresh:
+        logger.info("%s: using saved copy at %s", query.name, data_path)
+        return read_metadata(data_path)
+
+    if session is None:
+        with requests.Session() as new_session:
+            content, counts = fetch_observations(
+                query.population_type, query.area_type, query.dimensions, session=new_session
+            )
+    else:
+        content, counts = fetch_observations(
+            query.population_type, query.area_type, query.dimensions, session=session
+        )
+
+    return save_raw(
+        content,
+        data_path,
+        source_url=build_observations_url(query.population_type, query.area_type, query.dimensions),
+        row_count=counts.observations,
+        details={
+            "source": "ONS Census 2021 API",
+            "population_type": query.population_type,
+            "area_type": query.area_type,
+            "dimensions": list(query.dimensions),
+            "total_areas": counts.areas,
+            "categories": dict(counts.categories),
+        },
+    )
