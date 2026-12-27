@@ -13,7 +13,7 @@ Raw files live in `data/raw/`, which is git-ignored. Each raw file has a `.meta.
 | ONS model-based unemployment estimates | `lle download model-based` | Nomis `NM_127_1` | `nomis/model_based_unemployment.csv` | 5,600 | 26 Dec 2026 |
 | Census 2021 | `lle download census` | ONS Census 2021 API: `UR` × `ltla23` × `economic_activity_status_12a` | `census/economic_activity_ltla23.json` | 3,816 | 27 Dec 2026 |
 
-The exact query for each source is in `src/local_labour_estimates/ingest/sources.py`, with the reason for every Nomis parameter beside it; the reasons for the Census query are in section 1.1. In each Nomis file the row count matches the `RECORD_COUNT` that Nomis reports, and there are no duplicate keys.
+The exact query for each source is in `src/local_labour_estimates/ingest/sources.py`. The reasons for the Census query are in section 1.1, and for every Nomis parameter in section 1.2. In each Nomis file the row count matches the `RECORD_COUNT` that Nomis reports, and there are no duplicate keys.
 
 The Census file is JSON from the [ONS API](https://developer.ons.gov.uk/createyourowndataset/), not a Nomis CSV. It counts all usual residents (`UR`) in each 2023 local authority (`ltla23`) by economic activity status (12 categories). Its rows are observations, one per area and category: 318 areas × 12 categories = 3,816, matching the `total_observations` the API reports, with no blocked areas.
 
@@ -38,6 +38,34 @@ The ONS API:
 - **Retirement:** the endpoint sent no `Deprecation` or `Sunset` headers, which ONS uses to announce that an endpoint will be retired ([retirement guide](https://developer.ons.gov.uk/retirement/)).
 
 The download is refused unless the table has no blocked areas, every area and observation the API reports, exactly one observation for each area and category, a whole count of zero or more in every cell, and the 12 expected categories. A category missing from every area would still form a complete grid, which is why the category count is checked.
+
+### 1.2 Nomis queries and API
+
+The APS and Claimant Count queries were checked against the live API on 19 Dec 2026, and the model-based query on 26 Dec 2026.
+
+Query choices (`sources.py`):
+
+- **Geography `TYPE424`, in all three:** local authorities, district / unitary level, on April 2023 boundaries. APS and the model-based estimates cover the 350 Great Britain areas. Claimant Count also covers Northern Ireland, 361 areas in all; those areas stay in the raw file and are handled in the geography match (section 4). With the same boundaries, the three sources line up without re-mapping.
+- **APS (`APS_UNEMPLOYMENT`, `NM_17_5`):**
+  - `variable=83`: "Unemployment rate - aged 16+".
+  - `date=2021-03,2021-06,2021-09,2026-06`: the three 12-month periods around Census day (21 March 2021), so the Census pairing could be chosen later (section 3), plus the latest period. The codes are explicit, not `latest`, so the same request always returns the same periods. The parameter is `date`, not `time`: `time` reads a pair of values as a range of every period between them.
+  - **No `measures` filter:** all four measures (rate, numerator, denominator and confidence) are kept. Asking for the rate alone blanks the rate for areas whose confidence interval is unreliable, which is about half of them.
+- **Claimant Count (`CLAIMANT_COUNT`, `NM_162_1`):** it comes from administrative records, so it has no sampling error, which makes it the model's main covariate (section 8).
+  - `gender=0`, `age=0`: all genders, all ages 16+.
+  - `measure=1,2,3`: 1 = claimant count; 2 = as a proportion of residents aged 16–64; 3 = as a proportion of economically active residents aged 16+. Measure 3 has the same denominator as the unemployment rate (section 3).
+  - `measures=20100`: the value. The alternative, 20301 (percent), was blank for every area and measure when checked, so it adds nothing.
+  - `date`: every month covered by the four APS periods, April 2020 to September 2021 and July 2025 to June 2026 (30 months). How the months are combined is in section 3.
+- **ONS model-based (`MODEL_BASED_UNEMPLOYMENT`, `NM_127_1`):** ONS's own small-area estimates, the comparator for this project's estimates (section 7).
+  - `item=1,2`: 1 = unemployment count; 2 = unemployment rate, both model based.
+  - `date`: the same four periods as APS, so each model-based estimate has a matching direct estimate.
+  - **No `measures` filter:** both the value and the confidence are kept.
+
+The Nomis API, from its [help page](https://www.nomisweb.co.uk/api/v01/help), checked 15 Dec 2026:
+
+- **Endpoint:** `https://www.nomisweb.co.uk/api/v01/dataset/<dataset id>.data.csv` with query parameters. Dataset IDs look like `NM_17_5`: "NM", the dataset number, then the version.
+- **Paging:** each request returns at most 25,000 cells, the largest page allowed for anonymous use, and one CSV row holds one cell. `recordoffset` (zero-based) and `recordlimit` page through larger results. Each page repeats the header line.
+- **Parameter names are not case-sensitive.**
+- **Concurrent requests are limited,** so the client sends one request at a time.
 
 ## 2. Estimand
 
