@@ -69,7 +69,7 @@ _FREE_FOR_PUBLICATION: Mapping[str, str] = MappingProxyType({"OBS_CONF": "F"})
 
 
 @dataclass(frozen=True)
-class StagingTable:
+class NomisStagingTable:
     """How one raw Nomis file is turned into one staging table.
 
     Attributes:
@@ -90,7 +90,7 @@ class StagingTable:
     fixed_values: Mapping[str, str]
 
 
-STG_APS = StagingTable(
+STG_APS = NomisStagingTable(
     name="stg_aps",
     query=APS_UNEMPLOYMENT,
     columns="""
@@ -112,7 +112,7 @@ STG_APS = StagingTable(
     fixed_values=_FREE_FOR_PUBLICATION,
 )
 
-STG_CLAIMANT = StagingTable(
+STG_CLAIMANT = NomisStagingTable(
     name="stg_claimant",
     query=CLAIMANT_COUNT,
     columns="""
@@ -141,7 +141,7 @@ STG_CLAIMANT = StagingTable(
     ),
 )
 
-STG_MODEL_BASED = StagingTable(
+STG_MODEL_BASED = NomisStagingTable(
     name="stg_model_based",
     query=MODEL_BASED_UNEMPLOYMENT,
     columns="""
@@ -164,10 +164,10 @@ STG_MODEL_BASED = StagingTable(
 )
 
 # Every Nomis staging table, in the order they are built.
-STAGING_TABLES: tuple[StagingTable, ...] = (STG_APS, STG_CLAIMANT, STG_MODEL_BASED)
+NOMIS_STAGING_TABLES: tuple[NomisStagingTable, ...] = (STG_APS, STG_CLAIMANT, STG_MODEL_BASED)
 
 
-def stage_table(con: duckdb.DuckDBPyConnection, table: StagingTable, csv_path: Path) -> int:
+def stage_table(con: duckdb.DuckDBPyConnection, table: NomisStagingTable, csv_path: Path) -> int:
     """Rebuild one staging table from its raw file, completely or not at all.
 
     The whole rebuild runs in one transaction. If any step or check fails, it
@@ -264,54 +264,6 @@ def _check_fixed_values(
             )
 
 
-def stage_aps(con: duckdb.DuckDBPyConnection, csv_path: Path) -> int:
-    """Rebuild ``stg_aps`` from the raw APS file.
-
-    Checks and errors are as for ``stage_table``.
-
-    Args:
-        con: Open database connection, with no transaction in progress.
-        csv_path: The raw APS CSV, for example
-            ``data/raw/nomis/aps_unemployment_rate.csv``.
-
-    Returns:
-        The number of rows loaded.
-    """
-    return stage_table(con, STG_APS, csv_path)
-
-
-def stage_claimant(con: duckdb.DuckDBPyConnection, csv_path: Path) -> int:
-    """Rebuild ``stg_claimant`` from the raw Claimant Count file.
-
-    Checks and errors are as for ``stage_table``.
-
-    Args:
-        con: Open database connection, with no transaction in progress.
-        csv_path: The raw Claimant Count CSV, for example
-            ``data/raw/nomis/claimant_count.csv``.
-
-    Returns:
-        The number of rows loaded.
-    """
-    return stage_table(con, STG_CLAIMANT, csv_path)
-
-
-def stage_model_based(con: duckdb.DuckDBPyConnection, csv_path: Path) -> int:
-    """Rebuild ``stg_model_based`` from the raw ONS model-based estimates file.
-
-    Checks and errors are as for ``stage_table``.
-
-    Args:
-        con: Open database connection, with no transaction in progress.
-        csv_path: The raw model-based CSV, for example
-            ``data/raw/nomis/model_based_unemployment.csv``.
-
-    Returns:
-        The number of rows loaded.
-    """
-    return stage_table(con, STG_MODEL_BASED, csv_path)
-
-
 def stage_nomis(con: duckdb.DuckDBPyConnection, data_dir: Path = RAW_DATA_DIR) -> dict[str, int]:
     """Rebuild every Nomis staging table from the raw files.
 
@@ -332,5 +284,6 @@ def stage_nomis(con: duckdb.DuckDBPyConnection, data_dir: Path = RAW_DATA_DIR) -
         duckdb.Error: If a file is malformed or holds an unconvertible value.
     """
     return {
-        table.name: stage_table(con, table, table.query.path(data_dir)) for table in STAGING_TABLES
+        table.name: stage_table(con, table, table.query.path(data_dir))
+        for table in NOMIS_STAGING_TABLES
     }

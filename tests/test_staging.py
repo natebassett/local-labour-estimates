@@ -23,12 +23,13 @@ from local_labour_estimates.ingest.sources import (
     MODEL_BASED_UNEMPLOYMENT,
 )
 from local_labour_estimates.staging import (
-    STAGING_TABLES,
-    StagingTable,
-    stage_aps,
-    stage_claimant,
-    stage_model_based,
+    NOMIS_STAGING_TABLES,
+    STG_APS,
+    STG_CLAIMANT,
+    STG_MODEL_BASED,
+    NomisStagingTable,
     stage_nomis,
+    stage_table,
 )
 
 # One fixture row: column name to value. Text is str and numbers are int or
@@ -291,9 +292,11 @@ EXPECTED_COLUMNS = {
 }
 
 
-@pytest.mark.parametrize("table", STAGING_TABLES, ids=[table.name for table in STAGING_TABLES])
+@pytest.mark.parametrize(
+    "table", NOMIS_STAGING_TABLES, ids=[table.name for table in NOMIS_STAGING_TABLES]
+)
 def test_tables_have_snake_case_columns_and_types(
-    con: duckdb.DuckDBPyConnection, data_dir: Path, table: StagingTable
+    con: duckdb.DuckDBPyConnection, data_dir: Path, table: NomisStagingTable
 ) -> None:
     """Each table has exactly the documented columns, in order, with their types."""
     stage_nomis(con, data_dir)
@@ -317,7 +320,7 @@ def test_only_the_staging_tables_are_left(con: duckdb.DuckDBPyConnection, data_d
 
 def test_aps_values_are_renamed_and_typed(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:
     """Darlington's latest published APS measures come through unchanged."""
-    stage_aps(con, _write_raw(tmp_path / "aps.csv", APS_ROWS))
+    stage_table(con, STG_APS, _write_raw(tmp_path / "aps.csv", APS_ROWS))
 
     rows = _rows(con, "SELECT * FROM stg_aps WHERE area_code = 'E06000005' ORDER BY measure_code")
 
@@ -335,7 +338,7 @@ def test_claimant_values_are_renamed_and_typed(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
     """Darlington's June 2026 claimant count comes through unchanged."""
-    stage_claimant(con, _write_raw(tmp_path / "claimant.csv", CLAIMANT_ROWS))
+    stage_table(con, STG_CLAIMANT, _write_raw(tmp_path / "claimant.csv", CLAIMANT_ROWS))
 
     row = con.execute(
         "SELECT * FROM stg_claimant WHERE month = DATE '2026-06-01' AND measure_code = 1"
@@ -357,7 +360,7 @@ def test_model_based_values_are_renamed_and_typed(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
     """Darlington's latest model-based rate and its confidence come through unchanged."""
-    stage_model_based(con, _write_raw(tmp_path / "model.csv", MODEL_BASED_ROWS))
+    stage_table(con, STG_MODEL_BASED, _write_raw(tmp_path / "model.csv", MODEL_BASED_ROWS))
 
     rows = _rows(
         con,
@@ -373,7 +376,7 @@ def test_claimant_month_is_the_first_day_of_the_month(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
     """A month code such as '2020-04' becomes the date 1 April 2020."""
-    stage_claimant(con, _write_raw(tmp_path / "claimant.csv", CLAIMANT_ROWS))
+    stage_table(con, STG_CLAIMANT, _write_raw(tmp_path / "claimant.csv", CLAIMANT_ROWS))
 
     months = _rows(con, "SELECT DISTINCT month FROM stg_claimant ORDER BY month")
 
@@ -385,7 +388,7 @@ def test_blank_values_become_null_and_keep_their_status(
     con: duckdb.DuckDBPyConnection, tmp_path: Path, status: str
 ) -> None:
     """A value Nomis left blank is NULL, never zero, and its status says why."""
-    stage_aps(con, _write_raw(tmp_path / "aps.csv", [_blank(APS_RATE, status)]))
+    stage_table(con, STG_APS, _write_raw(tmp_path / "aps.csv", [_blank(APS_RATE, status)]))
 
     row = con.execute("SELECT value, status, status_name FROM stg_aps").fetchone()
 
@@ -433,7 +436,7 @@ def test_malformed_value_fails_instead_of_becoming_null(
     path = _write_raw(tmp_path / "aps.csv", [{**APS_RATE, "OBS_VALUE": "n/a"}])
 
     with pytest.raises(duckdb.ConversionException, match="n/a"):
-        stage_aps(con, path)
+        stage_table(con, STG_APS, path)
 
 
 def test_malformed_month_fails(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:
@@ -442,7 +445,7 @@ def test_malformed_month_fails(con: duckdb.DuckDBPyConnection, tmp_path: Path) -
     path = _write_raw(tmp_path / "claimant.csv", [row])
 
     with pytest.raises(duckdb.InvalidInputException, match="2020-04-15"):
-        stage_claimant(con, path)
+        stage_table(con, STG_CLAIMANT, path)
 
 
 def test_missing_column_fails(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:
@@ -451,7 +454,7 @@ def test_missing_column_fails(con: duckdb.DuckDBPyConnection, tmp_path: Path) ->
     path = _write_raw(tmp_path / "aps.csv", [row])
 
     with pytest.raises(duckdb.BinderException, match="OBS_STATUS_NAME"):
-        stage_aps(con, path)
+        stage_table(con, STG_APS, path)
 
 
 @pytest.mark.parametrize("too_many", [True, False], ids=["one field too many", "one too few"])
@@ -465,7 +468,7 @@ def test_row_with_the_wrong_number_of_fields_fails(
     path.write_bytes(b"\n".join([header, *rows[:-1], last]) + b"\n")
 
     with pytest.raises(duckdb.InvalidInputException):
-        stage_aps(con, path)
+        stage_table(con, STG_APS, path)
 
 
 @pytest.mark.parametrize(
@@ -480,7 +483,7 @@ def test_fixed_column_with_another_value_fails(
     path = _write_raw(tmp_path / "claimant.csv", rows)
 
     with pytest.raises(ValueError, match=f"column {column} must always be"):
-        stage_claimant(con, path)
+        stage_table(con, STG_CLAIMANT, path)
 
 
 def test_row_count_differing_from_metadata_fails(
@@ -490,7 +493,7 @@ def test_row_count_differing_from_metadata_fails(
     path = _write_raw(tmp_path / "aps.csv", APS_ROWS, row_count=99)
 
     with pytest.raises(ValueError, match=r"stg_aps: loaded 7 rows, .* records 99"):
-        stage_aps(con, path)
+        stage_table(con, STG_APS, path)
 
 
 def test_incomplete_download_is_refused(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:
@@ -499,7 +502,7 @@ def test_incomplete_download_is_refused(con: duckdb.DuckDBPyConnection, tmp_path
     metadata_path(path).unlink()
 
     with pytest.raises(FileNotFoundError, match="lle download aps"):
-        stage_aps(con, path)
+        stage_table(con, STG_APS, path)
 
 
 # --- Rebuilds -----------------------------------------------------------------
@@ -523,9 +526,9 @@ def test_rebuild_reflects_the_current_raw_file(
 ) -> None:
     """After a refreshed download, the table holds the new rows and none of the old."""
     path = tmp_path / "aps.csv"
-    stage_aps(con, _write_raw(path, APS_ROWS))
+    stage_table(con, STG_APS, _write_raw(path, APS_ROWS))
 
-    stage_aps(con, _write_raw(path, [APS_RATE]))
+    stage_table(con, STG_APS, _write_raw(path, [APS_RATE]))
 
     assert _rows(con, "SELECT measure_name, value FROM stg_aps") == [("Variable", 5.7)]
 
@@ -535,12 +538,12 @@ def test_failed_rebuild_keeps_the_previous_table(
 ) -> None:
     """If a rebuild fails a check, the table still holds the last good load."""
     good = _write_raw(tmp_path / "good" / "aps.csv", APS_ROWS)
-    stage_aps(con, good)
+    stage_table(con, STG_APS, good)
     before = _rows(con, "SELECT * FROM stg_aps")
 
     bad = _write_raw(tmp_path / "bad" / "aps.csv", APS_ROWS[:2], row_count=99)
     with pytest.raises(ValueError):
-        stage_aps(con, bad)
+        stage_table(con, STG_APS, bad)
 
     assert _rows(con, "SELECT * FROM stg_aps") == before
 
@@ -562,4 +565,4 @@ def test_path_with_spaces_and_quotes_is_read(
     """The file path is passed to DuckDB as a parameter, so no character breaks the SQL."""
     path = _write_raw(tmp_path / "it's a [raw] folder" / "aps.csv", APS_ROWS)
 
-    assert stage_aps(con, path) == len(APS_ROWS)
+    assert stage_table(con, STG_APS, path) == len(APS_ROWS)
