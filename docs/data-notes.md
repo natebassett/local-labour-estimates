@@ -58,7 +58,9 @@ The Census validation (section 3) compares estimates with a rate built from the 
 Caveats:
 
 - **Census asks about one week, 15 to 21 March 2021, ending on Census day, and the answers are self-reported.** Looking for work counts over the four weeks from 22 February to 21 March. On the same variable definition page, ONS notes that the Census definition differs from the ILO definition used in the Labour Force Survey, so the two are not directly comparable, and advises care with Census 2021 labour market data because it was collected during a period of rapid change. The Census rate is a benchmark, not the truth.
-- **Counts are slightly perturbed for disclosure control.** ONS adjusts the counts in each table by small, consistent amounts, and small counts are the most likely to change ([Protecting personal data in Census 2021 results](https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/methodologies/protectingpersonaldataincensus2021results)). So sums over areas differ a little from national tables: 11,031,167 aged 15 and under summed over the 318 areas, against 11,031,169 in the England and Wales table.
+- **Counts are protected by two disclosure controls** ([Protecting personal data in Census 2021 results](https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/methodologies/protectingpersonaldataincensus2021results), ONS, revised 9 March 2023):
+  - **Targeted record swapping.** Households with unusual characteristics were swapped with similar households in nearby areas, changing the area of 7% to 10% of households. Swaps are within the same local authority except in rare cases, and keep the numbers of people and households in each area, so local authority figures are little affected.
+  - **Cell key perturbation.** Each table has small amounts of noise added: in a typical table about 14% of counts change slightly, small counts most often. So sums over areas differ a little from national tables: 11,031,167 aged 15 and under summed over the 318 areas, against 11,031,169 in the England and Wales table.
 
 ## 3. Period pairing
 
