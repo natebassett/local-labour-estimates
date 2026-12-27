@@ -33,7 +33,7 @@ Rules that apply to every staging table:
 - **Malformed values fail.** Every column is read as text and converted with `CAST`, which raises an error on a value that does not fit its type. A row with the wrong number of fields, or a missing column, also fails.
 - **Row counts are checked.** Each table's row count must equal the `row_count` in its raw file's metadata.
 - **Dropped columns are checked.** A column left out because every row should hold one value is checked to hold only that value (section 4).
-- **Rebuilds replace.** Each table is rebuilt with `CREATE OR REPLACE TABLE` inside one transaction, so running twice gives the same result, and a failed rebuild leaves the previous table in place.
+- **Rebuilds replace, all or none.** Tables are rebuilt with `CREATE OR REPLACE TABLE`, so running twice gives the same result. `stage_nomis` first checks that every download is complete, listing each `lle download` still needed, then rebuilds all three tables in one transaction: they always come from the same downloads, and if any file fails, none of the tables change. `stage_table` rebuilds a single table the same way.
 
 ### `stg_aps`
 

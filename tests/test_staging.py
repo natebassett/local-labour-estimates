@@ -28,6 +28,7 @@ from local_labour_estimates.staging import (
     STG_CLAIMANT,
     STG_MODEL_BASED,
     NomisStagingTable,
+    check_row_count,
     stage_nomis,
     stage_table,
 )
@@ -557,6 +558,53 @@ def test_stage_nomis_returns_row_counts_by_table(
         "stg_claimant": len(CLAIMANT_ROWS),
         "stg_model_based": len(MODEL_BASED_ROWS),
     }
+
+
+def test_stage_nomis_changes_no_table_when_one_file_fails(
+    con: duckdb.DuckDBPyConnection, data_dir: Path
+) -> None:
+    """All three tables come from the same downloads: one bad file rolls back the others."""
+    stage_nomis(con, data_dir)
+    before = {
+        table.name: _rows(con, f"SELECT * FROM {table.name}") for table in NOMIS_STAGING_TABLES
+    }
+
+    # APS is built first and would succeed; the model-based file, built last, fails.
+    _write_raw(APS_UNEMPLOYMENT.path(data_dir), [APS_RATE])
+    _write_raw(MODEL_BASED_UNEMPLOYMENT.path(data_dir), MODEL_BASED_ROWS, row_count=99)
+    with pytest.raises(ValueError, match="stg_model_based"):
+        stage_nomis(con, data_dir)
+
+    after = {
+        table.name: _rows(con, f"SELECT * FROM {table.name}") for table in NOMIS_STAGING_TABLES
+    }
+    assert after == before
+
+
+def test_stage_nomis_lists_every_missing_download(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    """One error names every download still needed, and no table is built."""
+    _write_raw(APS_UNEMPLOYMENT.path(tmp_path), APS_ROWS)
+
+    with pytest.raises(FileNotFoundError) as error:
+        stage_nomis(con, tmp_path)
+
+    message = str(error.value)
+    assert "lle download claimant" in message
+    assert "lle download model-based" in message
+    assert "lle download aps" not in message
+    assert _rows(con, "SELECT table_name FROM duckdb_tables()") == []
+
+
+def test_check_row_count_returns_the_count_when_it_matches(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    """A table whose count matches its metadata passes and reports that count."""
+    path = _write_raw(tmp_path / "aps.csv", APS_ROWS)
+    con.execute("CREATE TABLE example AS SELECT * FROM range(7)")
+
+    assert check_row_count(con, "example", path) == 7
 
 
 def test_path_with_spaces_and_quotes_is_read(

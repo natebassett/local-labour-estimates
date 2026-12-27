@@ -27,13 +27,14 @@ rebuild. ``docs/pipeline.md`` describes every kept column.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
 import duckdb
 
+from local_labour_estimates.database import transaction
 from local_labour_estimates.ingest.raw_store import raw_exists, read_metadata
 from local_labour_estimates.ingest.sources import (
     APS_UNEMPLOYMENT,
@@ -170,10 +171,6 @@ NOMIS_STAGING_TABLES: tuple[NomisStagingTable, ...] = (STG_APS, STG_CLAIMANT, ST
 def stage_table(con: duckdb.DuckDBPyConnection, table: NomisStagingTable, csv_path: Path) -> int:
     """Rebuild one staging table from its raw file, completely or not at all.
 
-    The whole rebuild runs in one transaction. If any step or check fails, it
-    is rolled back, so the table keeps its previous contents and no half-built
-    table is left behind.
-
     Args:
         con: Open database connection, with no transaction in progress.
         table: Which staging table to build.
@@ -183,53 +180,119 @@ def stage_table(con: duckdb.DuckDBPyConnection, table: NomisStagingTable, csv_pa
         The number of rows loaded.
 
     Raises:
-        FileNotFoundError: If the file or its metadata is missing, which means
-            the download never finished.
+        FileNotFoundError: If the download is missing or never finished.
         ValueError: If a fixed column holds another value, or the row count
             differs from the one recorded at download.
         duckdb.Error: If the file is malformed, lacks a column, or holds a
             value that cannot be converted.
     """
-    if not raw_exists(csv_path):
-        raise FileNotFoundError(
-            f"No complete download at {csv_path}. Run `lle download {table.query.name}` first."
-        )
-    expected_rows = read_metadata(csv_path)["row_count"]
+    return _stage(con, [(table, csv_path)])[table.name]
 
-    # Table and column names cannot be passed as parameters, so they are
-    # written into the SQL. They come only from the definitions in this
-    # module, never from input. The file path can contain any character, so it
-    # is passed as a parameter (the ?) and never needs quoting.
-    con.begin()
-    try:
-        con.execute(
-            f"""
-            CREATE OR REPLACE TEMP TABLE {_RAW_TABLE} AS
-            SELECT * FROM read_csv(?, {_CSV_OPTIONS})
-            """,
-            [str(csv_path)],
-        )
-        _check_fixed_values(con, table.fixed_values, csv_path)
-        con.execute(
-            f"CREATE OR REPLACE TABLE {table.name} AS SELECT {table.columns} FROM {_RAW_TABLE}"
-        )
-        con.execute(f"DROP TABLE {_RAW_TABLE}")
 
-        loaded_rows = con.execute(f"SELECT count(*) FROM {table.name}").fetchone()[0]
-        if loaded_rows != expected_rows:
-            raise ValueError(
-                f"{table.name}: loaded {loaded_rows} rows, but the metadata for "
-                f"{csv_path.name} records {expected_rows}."
-            )
-        con.commit()
-    except BaseException:
-        # Undo everything since begin(), including on Ctrl+C. Committing after
-        # a failed statement would also roll back, but silently.
-        con.rollback()
-        raise
+def stage_nomis(con: duckdb.DuckDBPyConnection, data_dir: Path = RAW_DATA_DIR) -> dict[str, int]:
+    """Rebuild every Nomis staging table from the raw files, all or none.
 
-    logger.info("%s: %d rows from %s", table.name, loaded_rows, csv_path)
+    One transaction covers all three tables, so they always come from the
+    same set of downloads.
+
+    Args:
+        con: Open database connection, with no transaction in progress.
+        data_dir: Root folder for raw data, the same one ``lle download`` uses.
+
+    Returns:
+        Rows loaded by table name, for example ``{"stg_aps": 5600, ...}``.
+
+    Raises:
+        FileNotFoundError: If any download is missing or never finished; the
+            message lists every ``lle download`` command needed.
+        ValueError: If a file fails its fixed-value or row-count check.
+        duckdb.Error: If a file is malformed or holds an unconvertible value.
+    """
+    return _stage(con, [(table, table.query.path(data_dir)) for table in NOMIS_STAGING_TABLES])
+
+
+def check_row_count(con: duckdb.DuckDBPyConnection, table_name: str, data_path: Path) -> int:
+    """Return a table's row count, checked against its raw file's metadata.
+
+    Args:
+        con: Open database connection.
+        table_name: Name of a table the pipeline built from ``data_path``.
+        data_path: The raw file, with its metadata file beside it.
+
+    Returns:
+        The number of rows in the table.
+
+    Raises:
+        ValueError: If the count differs from the ``row_count`` in the metadata.
+    """
+    loaded_rows = con.execute(f"SELECT count(*) FROM {table_name}").fetchone()[0]
+    expected_rows = read_metadata(data_path)["row_count"]
+    if loaded_rows != expected_rows:
+        raise ValueError(
+            f"{table_name}: loaded {loaded_rows} rows, but the metadata for "
+            f"{data_path.name} records {expected_rows}."
+        )
     return loaded_rows
+
+
+def _stage(
+    con: duckdb.DuckDBPyConnection, sources: Sequence[tuple[NomisStagingTable, Path]]
+) -> dict[str, int]:
+    """Rebuild each table from its raw file, all in one transaction.
+
+    Args:
+        con: Open database connection, with no transaction in progress.
+        sources: Each table with the raw file to build it from.
+
+    Returns:
+        Rows loaded by table name.
+
+    Raises:
+        FileNotFoundError: Before anything changes, if any download is missing.
+    """
+    missing = [
+        f"lle download {table.query.name} ({path})"
+        for table, path in sources
+        if not raw_exists(path)
+    ]
+    if missing:
+        raise FileNotFoundError("Missing or unfinished downloads. Run first: " + "; ".join(missing))
+
+    with transaction(con):
+        counts = {table.name: _build_table(con, table, path) for table, path in sources}
+
+    for table, path in sources:
+        logger.info("%s: %d rows from %s", table.name, counts[table.name], path)
+    return counts
+
+
+def _build_table(con: duckdb.DuckDBPyConnection, table: NomisStagingTable, csv_path: Path) -> int:
+    """Replace one staging table with the contents of its raw file.
+
+    Callers run this inside ``transaction``, so a failure leaves the previous
+    table in place.
+
+    Args:
+        con: Open database connection, inside a transaction.
+        table: Which staging table to build.
+        csv_path: The raw CSV file, with its metadata file beside it.
+
+    Returns:
+        The number of rows loaded.
+    """
+    # Names come only from this module's definitions; the path, which can hold
+    # any character, is a bound parameter.
+    con.execute(
+        f"""
+        CREATE OR REPLACE TEMP TABLE {_RAW_TABLE} AS
+        SELECT * FROM read_csv(?, {_CSV_OPTIONS})
+        """,
+        [str(csv_path)],
+    )
+    _check_fixed_values(con, table.fixed_values, csv_path)
+    con.execute(f"CREATE OR REPLACE TABLE {table.name} AS SELECT {table.columns} FROM {_RAW_TABLE}")
+    con.execute(f"DROP TABLE {_RAW_TABLE}")
+    return check_row_count(con, table.name, csv_path)
 
 
 def _check_fixed_values(
@@ -262,28 +325,3 @@ def _check_fixed_values(
                 f"{csv_path.name}: column {column} must always be {expected!r}, but it also "
                 f"holds {found}. The query or the source has changed; update staging to match."
             )
-
-
-def stage_nomis(con: duckdb.DuckDBPyConnection, data_dir: Path = RAW_DATA_DIR) -> dict[str, int]:
-    """Rebuild every Nomis staging table from the raw files.
-
-    Each table is rebuilt in its own transaction. If one fails, the tables
-    built before it keep their new contents; it and later tables keep their
-    previous ones.
-
-    Args:
-        con: Open database connection, with no transaction in progress.
-        data_dir: Root folder for raw data, the same one ``lle download`` uses.
-
-    Returns:
-        Rows loaded by table name, for example ``{"stg_aps": 5600, ...}``.
-
-    Raises:
-        FileNotFoundError: If a raw file's download never finished.
-        ValueError: If a file fails its fixed-value or row-count check.
-        duckdb.Error: If a file is malformed or holds an unconvertible value.
-    """
-    return {
-        table.name: stage_table(con, table, table.query.path(data_dir))
-        for table in NOMIS_STAGING_TABLES
-    }
