@@ -112,7 +112,13 @@ def _download(source: str, *, data_dir: Path, refresh: bool) -> int:
         if source in CENSUS_QUERIES:
             census_query = CENSUS_QUERIES[source]
             path = census_query.path(data_dir)
-            metadata = download_census(census_query, data_dir, refresh=refresh)
+            metadata = download_census(
+                census_query.population_type,
+                census_query.area_type,
+                census_query.dimensions,
+                path,
+                refresh=refresh,
+            )
         else:
             nomis_query = NOMIS_QUERIES[source]
             path = nomis_query.path(data_dir)

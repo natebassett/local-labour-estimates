@@ -21,18 +21,9 @@ from local_labour_estimates.ingest.census import (
 )
 from local_labour_estimates.ingest.http_common import REQUEST_TIMEOUT_SECONDS, USER_AGENT
 from local_labour_estimates.ingest.raw_store import metadata_path
-from local_labour_estimates.ingest.sources import CensusQuery
 
 BASE = "https://api.beta.ons.gov.uk/v1/population-types"
 DIMENSION = "economic_activity_status_12a"
-QUERY = CensusQuery(
-    name="census",
-    population_type="UR",
-    area_type="ltla23",
-    dimensions=(DIMENSION,),
-    filename="economic_activity_ltla23.json",
-    description="Test query.",
-)
 
 
 # --- URL building ------------------------------------------------------------
@@ -292,20 +283,26 @@ def test_fetch_rejects_a_malformed_observation() -> None:
 # --- Saving and caching ------------------------------------------------------
 
 
+def download(data_path: Path, fake: FakeCensusApi, **options: Any) -> dict[str, Any]:
+    """Download the test query's table from ``fake`` to ``data_path``."""
+    return download_census("UR", "ltla23", (DIMENSION,), data_path, session=fake, **options)
+
+
 def test_download_saves_the_response_bytes_unchanged(tmp_path: Path) -> None:
     """The raw file is byte-for-byte what the API sent."""
+    data_path = tmp_path / "census" / "table.json"
     fake = FakeCensusApi.serving(make_table())
 
-    download_census(QUERY, tmp_path, session=fake)
+    download(data_path, fake)
 
-    assert QUERY.path(tmp_path).read_bytes() == fake.content
+    assert data_path.read_bytes() == fake.content
 
 
 def test_download_records_the_request_and_table_size_in_metadata(tmp_path: Path) -> None:
     """Metadata says where the table came from and how big it is."""
     fake = FakeCensusApi.serving(make_table(areas=3, categories=4))
 
-    metadata = download_census(QUERY, tmp_path, session=fake)
+    metadata = download(tmp_path / "table.json", fake)
 
     assert metadata["source_url"] == build_observations_url("UR", "ltla23", (DIMENSION,))
     assert metadata["row_count"] == 12
@@ -321,21 +318,23 @@ def test_download_records_the_request_and_table_size_in_metadata(tmp_path: Path)
 
 def test_download_uses_saved_copy_without_requesting(tmp_path: Path) -> None:
     """A second run reads the saved metadata and sends no request."""
-    download_census(QUERY, tmp_path, session=FakeCensusApi.serving(make_table()))
+    data_path = tmp_path / "table.json"
+    download(data_path, FakeCensusApi.serving(make_table()))
     second_fake = FakeCensusApi.serving(make_table())
 
-    metadata = download_census(QUERY, tmp_path, session=second_fake)
+    metadata = download(data_path, second_fake)
 
     assert second_fake.requests_made == []
-    assert metadata == json.loads(metadata_path(QUERY.path(tmp_path)).read_text(encoding="utf-8"))
+    assert metadata == json.loads(metadata_path(data_path).read_text(encoding="utf-8"))
 
 
 def test_download_refresh_downloads_again(tmp_path: Path) -> None:
     """refresh=True ignores the saved copy and replaces it."""
-    download_census(QUERY, tmp_path, session=FakeCensusApi.serving(make_table(areas=2)))
+    data_path = tmp_path / "table.json"
+    download(data_path, FakeCensusApi.serving(make_table(areas=2)))
     second_fake = FakeCensusApi.serving(make_table(areas=3))
 
-    metadata = download_census(QUERY, tmp_path, refresh=True, session=second_fake)
+    metadata = download(data_path, second_fake, refresh=True)
 
     assert len(second_fake.requests_made) == 1
     assert metadata["details"]["total_areas"] == 3
@@ -347,6 +346,6 @@ def test_download_saves_nothing_when_the_response_is_rejected(tmp_path: Path) ->
     body["blocked_areas"] = 2
 
     with pytest.raises(ValueError):
-        download_census(QUERY, tmp_path, session=FakeCensusApi.serving(body))
+        download(tmp_path / "table.json", FakeCensusApi.serving(body))
 
     assert list(tmp_path.iterdir()) == []

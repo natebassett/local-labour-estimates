@@ -4,7 +4,7 @@ The tests call ``main`` with an explicit argument list instead of starting a rea
 process. This is faster, needs no shell, and lets pytest capture the output.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +13,7 @@ import requests
 
 from local_labour_estimates import __version__, cli
 from local_labour_estimates.cli import main
-from local_labour_estimates.ingest.sources import (
-    APS_UNEMPLOYMENT,
-    CENSUS_ECONOMIC_ACTIVITY,
-    CensusQuery,
-)
+from local_labour_estimates.ingest.sources import APS_UNEMPLOYMENT, CENSUS_ECONOMIC_ACTIVITY
 
 
 def test_version_flag_prints_version_and_exits_successfully(
@@ -162,10 +158,24 @@ class FakeCensusDownloader:
         self.calls: list[dict[str, Any]] = []
 
     def __call__(
-        self, query: CensusQuery, data_dir: Path, *, refresh: bool = False
+        self,
+        population_type: str,
+        area_type: str,
+        dimensions: Sequence[str],
+        data_path: Path,
+        *,
+        refresh: bool = False,
     ) -> dict[str, Any]:
         """Record the call and return metadata like the real function."""
-        self.calls.append({"query": query, "data_dir": data_dir, "refresh": refresh})
+        self.calls.append(
+            {
+                "population_type": population_type,
+                "area_type": area_type,
+                "dimensions": dimensions,
+                "data_path": data_path,
+                "refresh": refresh,
+            }
+        )
         if self.error is not None:
             raise self.error
         return {"row_count": 3816, "retrieved_at": "2026-12-27T10:00:00+00:00"}
@@ -198,7 +208,13 @@ def test_download_census_uses_the_registered_query(
 
     assert exit_code == 0
     assert fake_census_downloader.calls == [
-        {"query": CENSUS_ECONOMIC_ACTIVITY, "data_dir": tmp_path, "refresh": False}
+        {
+            "population_type": CENSUS_ECONOMIC_ACTIVITY.population_type,
+            "area_type": CENSUS_ECONOMIC_ACTIVITY.area_type,
+            "dimensions": CENSUS_ECONOMIC_ACTIVITY.dimensions,
+            "data_path": CENSUS_ECONOMIC_ACTIVITY.path(tmp_path),
+            "refresh": False,
+        }
     ]
     assert capsys.readouterr().out.startswith(
         f"census: 3816 rows in {CENSUS_ECONOMIC_ACTIVITY.path(tmp_path)} "
@@ -212,7 +228,7 @@ def test_each_source_goes_to_its_own_client(
     main(["download", "census"])
     main(["download", "aps"])
 
-    assert [call["query"].name for call in fake_census_downloader.calls] == ["census"]
+    assert [call["area_type"] for call in fake_census_downloader.calls] == ["ltla23"]
     assert [call["dataset_id"] for call in fake_downloader.calls] == [APS_UNEMPLOYMENT.dataset_id]
 
 

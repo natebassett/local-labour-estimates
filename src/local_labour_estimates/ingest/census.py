@@ -41,15 +41,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
-import requests
-
 from local_labour_estimates.ingest.http_common import (
     REQUEST_TIMEOUT_SECONDS,
     USER_AGENT,
     HttpSession,
+    session_or_new,
 )
 from local_labour_estimates.ingest.raw_store import raw_exists, read_metadata, save_raw
-from local_labour_estimates.ingest.sources import CensusQuery
 
 logger = logging.getLogger(__name__)
 
@@ -268,8 +266,10 @@ def _count_complete_grid(
 
 
 def download_census(
-    query: CensusQuery,
-    data_dir: Path,
+    population_type: str,
+    area_type: str,
+    dimensions: Sequence[str],
+    data_path: Path,
     *,
     refresh: bool = False,
     session: HttpSession | None = None,
@@ -277,41 +277,42 @@ def download_census(
     """Download a Census table to a raw JSON file, unless it is already saved.
 
     Args:
-        query: Which table to download, and where it is saved.
-        data_dir: Root folder for raw data; the file goes in its ``census/``
-            folder.
+        population_type: Who is counted, for example ``"UR"``.
+        area_type: Which areas, for example ``"ltla23"``.
+        dimensions: Variables to cross-tabulate.
+        data_path: Where to save the JSON, for example
+            ``data/raw/census/economic_activity_ltla23.json``.
         refresh: Download again even if a complete copy already exists.
         session: Used to send the request. A new ``requests.Session`` is
-            created if none is given.
+            created, and closed, if none is given.
 
     Returns:
         The metadata for the saved file, whether newly downloaded or cached.
+
+    Raises:
+        requests.RequestException: If the request fails or the API returns
+            an error status.
+        ValueError: If the query is malformed or the response fails its checks.
     """
-    data_path = query.path(data_dir)
     if raw_exists(data_path) and not refresh:
-        logger.info("%s: using saved copy at %s", query.name, data_path)
+        logger.info("Census: using saved copy at %s", data_path)
         return read_metadata(data_path)
 
-    if session is None:
-        with requests.Session() as new_session:
-            content, counts = fetch_observations(
-                query.population_type, query.area_type, query.dimensions, session=new_session
-            )
-    else:
+    with session_or_new(session) as active_session:
         content, counts = fetch_observations(
-            query.population_type, query.area_type, query.dimensions, session=session
+            population_type, area_type, dimensions, session=active_session
         )
 
     return save_raw(
         content,
         data_path,
-        source_url=build_observations_url(query.population_type, query.area_type, query.dimensions),
+        source_url=build_observations_url(population_type, area_type, dimensions),
         row_count=counts.observations,
         details={
             "source": "ONS Census 2021 API",
-            "population_type": query.population_type,
-            "area_type": query.area_type,
-            "dimensions": list(query.dimensions),
+            "population_type": population_type,
+            "area_type": area_type,
+            "dimensions": list(dimensions),
             "total_areas": counts.areas,
             "categories": dict(counts.categories),
         },
