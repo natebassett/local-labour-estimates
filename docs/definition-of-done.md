@@ -11,8 +11,12 @@ An issue is done only when both are met. If an item genuinely does not apply (fo
 
 ### Code
 
-- [ ] Every module and function has a docstring (Google style) saying what it does, its inputs and outputs, and why it exists.
-- [ ] Non-obvious steps have a short comment explaining *why*, not *what*.
+- [ ] Every module, class and function has a docstring: a one-line summary, then short Google-style sections (Args, Returns, Raises, Yields, Attributes). One sentence of *why* is added only when the reason is not obvious.
+- [ ] Module docstrings are two or three sentences at most: what the module is for, and a pointer to the doc that explains more.
+- [ ] Test docstrings are one line.
+- [ ] Inline comments are one or two lines, only where the reason is not obvious from the code. No tutorials, and nothing that restates the code.
+- [ ] Long explanations live in the docs, with a short pointer from the code (for example `# See data-notes section 3.`): source facts in the [data notes](data-notes.md), pipeline tables and columns in [pipeline](pipeline.md), and design reasoning in [architecture](architecture.md).
+- [ ] Config files (`pyproject.toml`, the CI workflow, the pre-commit config and `.gitignore`) have a short comment per section where it helps, not a comment on every line.
 - [ ] `uv run ruff check .` and `uv run ruff format --check .` pass.
 - [ ] Pre-commit hooks pass on every commit.
 - [ ] No hard-coded paths, secrets or credentials.
@@ -30,7 +34,7 @@ An issue is done only when both are met. If an item genuinely does not apply (fo
 
 ### Documentation
 
-- [ ] The README, project plan or data notes are updated if the work changes how the project is used or what it claims.
+- [ ] The README, project plan or data notes are updated if the work changes how the project is used or what it claims, and the architecture note if it changes how the code is laid out or why.
 - [ ] Methodological choices are explained with their reasoning and alternatives considered.
 
 ### Version control

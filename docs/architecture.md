@@ -95,3 +95,7 @@ The version is defined once, in `pyproject.toml`, and read from the installed pa
 - **Query tests pin every choice.** A failure in `test_sources.py` means a query has changed. That may be intended, but it is a methodological change, so the reason goes in the data notes.
 - **Staging fixtures are real rows** from the December 2026 downloads; a test that needs a bad value changes one field.
 - **The package smoke test** checks the install itself. If it fails, nothing else in the suite can be trusted.
+
+## 4. Comments and docstrings
+
+Code comments stay short and point to this note, the data notes or the pipeline doc for anything longer. The rule is in the [Definition of Done](definition-of-done.md#code).
