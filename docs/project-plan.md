@@ -99,7 +99,7 @@ One-week sprints ending on Fridays. **Phase 1** (S1-S7) makes the project presen
 | FR-03 | Ingest ONS model-based unemployment estimates (Nomis `NM_127_1`) with their confidence measure | Must | S1 | Done |
 | FR-04 | Ingest Census 2021 economic activity by local authority, plus the age and sex breakdowns the simulation needs | Must | S3, S6 | Not started |
 | FR-05 | Build a geography and period lookup aligning all sources; list unmatched areas explicitly, never drop silently | Must | S2-S3 | In progress |
-| FR-06 | Produce cleaned staging tables and analysis-ready marts in DuckDB | Must | S3 | Not started |
+| FR-06 | Produce cleaned staging tables and analysis-ready marts in DuckDB | Must | S3 | In progress |
 | FR-07 | Data-quality tests (pandera): schema, value ranges, duplicates, row counts | Must | S3 | Not started |
 | FR-08 | Run the whole pipeline with one command; each step logs row counts, duration and test results to a run-log table | Must | S3 | Not started |
 

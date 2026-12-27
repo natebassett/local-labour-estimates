@@ -2,7 +2,7 @@
 
 What each source is, exactly what was downloaded, and the decisions needed to compare the sources fairly. Read this before using any of the data.
 
-Raw files live in `data/raw/`, which is git-ignored. Each raw file has a `.meta.json` record beside it with the request URL, retrieval time, row count and checksum. Every download can be repeated with `lle download <source>`.
+Raw files live in `data/raw/`, which is git-ignored. Each raw file has a `.meta.json` record beside it with the request URL, retrieval time, row count and checksum. Every download can be repeated with `lle download <source>`. How the raw files become database tables is described in [pipeline.md](pipeline.md).
 
 ## 1. Sources downloaded
 
@@ -191,6 +191,7 @@ Descriptions as Nomis gives them, with counts for the APS Confidence measure in 
 | F | Estimate and confidence interval not available since the group sample size is zero or disclosive (0-2) | 48 |
 | Q | These figures are missing. | 1 |
 | B | These figures are suppressed as statistically unreliable | 0 (appears on 3 numerators) |
+| H | Estimate is less than 500 | 0 (appears on 2 numerators in 2021 periods) |
 
 With status G, the rate is still published but the Confidence value is blank. With F, neither is published. The figures 3–9 and 0–2 count the sample cases of the measured group, here the unemployed.
 

@@ -11,6 +11,7 @@ data/raw/
 data/external/
 *.duckdb
 *.duckdb.wal
+*.duckdb.tmp/
 *.parquet
 
 # Local env and OS
