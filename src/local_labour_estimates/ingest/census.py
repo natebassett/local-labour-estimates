@@ -154,9 +154,9 @@ def fetch_observations(
     Raises:
         requests.HTTPError: If the API returns an error status, such as 429
             when the rate limit is exceeded.
-        ValueError: If the response is not JSON, has no observations, has
-            blocked areas, is missing areas or observations, or is not a
-            complete grid of areas and categories.
+        ValueError: If the response is not a JSON object, has no observations,
+            has blocked areas, is missing areas or observations, or is not a
+            complete grid of areas and categories with a valid count in each.
     """
     url = build_observations_url(population_type, area_type, dimensions)
     response = session.get(url, timeout=REQUEST_TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
@@ -165,9 +165,11 @@ def fetch_observations(
     # A body that is not JSON raises json.JSONDecodeError, a kind of
     # ValueError, so it fails like any other bad response.
     body = json.loads(response.content)
-    if not isinstance(body, dict) or not body.get("observations"):
-        raise ValueError(f"No observations in the response from {url}")
-    observations = body["observations"]
+    if not isinstance(body, dict):
+        raise ValueError(f"Expected a JSON object from {url}, got {type(body).__name__}")
+    observations = body.get("observations")
+    if not isinstance(observations, list) or not observations:
+        raise ValueError(f"No observations list in the response from {url}")
 
     # .get() rather than [], so a missing count fails the check below with a
     # clear message instead of a KeyError.
@@ -207,50 +209,28 @@ def _count_complete_grid(
 ) -> TableCounts:
     """Check that the observations form a complete grid, and measure it.
 
-    The grid is complete when there is exactly one observation for every
-    combination of the options seen in each dimension. With one variable, that
-    means every area has a count for every category: 318 areas x 12
-    categories = 3,816 observations for the economic activity table.
-
-    An area or category missing from the whole table cannot be seen this way.
-    Missing areas are caught by comparing with the API's area count, and the
-    category counts are returned so they are recorded in the metadata.
+    Complete means exactly one observation for every combination of the
+    options seen in each dimension, for example 318 areas x 12 categories.
 
     Args:
         observations: The ``observations`` list from the response.
         expected_dimensions: The dimension IDs each observation should list,
-            in order: the area type first, then the requested dimensions.
+            area type first.
 
     Returns:
         The size of the table.
 
     Raises:
-        ValueError: If an observation is malformed or lists other dimensions,
-            or if any combination is missing or repeated.
+        ValueError: If an observation fails its checks, or a combination is
+            missing or repeated.
     """
-    # One key per observation: its option in each dimension, for example
-    # ("E06000001", "4") for Hartlepool, category 4.
-    keys: list[tuple[str, ...]] = []
-    try:
-        for observation in observations:
-            entries = observation["dimensions"]
-            found = tuple(entry["dimension_id"] for entry in entries)
-            if found != expected_dimensions:
-                raise ValueError(
-                    f"An observation has dimensions {found}, expected {expected_dimensions}."
-                )
-            keys.append(tuple(entry["option_id"] for entry in entries))
-    except (KeyError, TypeError) as error:
-        # A changed response format would otherwise surface as a bare
-        # KeyError; reporting it as a bad response keeps failures consistent.
-        raise ValueError(f"Unexpected observation format: {error!r}") from error
+    keys = [_observation_key(observation, expected_dimensions) for observation in observations]
 
     # Distinct options in each dimension: for one variable, areas and categories.
     sizes = [len({key[position] for key in keys}) for position in range(len(expected_dimensions))]
     expected = math.prod(sizes)
     distinct = len(set(keys))
-    # Checking both the total and the distinct count catches a missing cell
-    # hidden by a repeated one.
+    # Checking the distinct count too catches a missing cell hidden by a repeated one.
     if len(keys) != expected or distinct != expected:
         raise ValueError(
             f"Expected one observation for each of the {expected} combinations "
@@ -263,6 +243,39 @@ def _count_complete_grid(
         areas=sizes[0],
         categories=dict(zip(expected_dimensions[1:], sizes[1:], strict=True)),
     )
+
+
+def _observation_key(observation: Any, expected_dimensions: tuple[str, ...]) -> tuple[str, ...]:
+    """Check one observation and return its option ID in each dimension.
+
+    Args:
+        observation: One item of the response's ``observations`` list.
+        expected_dimensions: The dimension IDs it should list, area type first.
+
+    Returns:
+        Its option IDs, for example ``("E06000001", "4")``.
+
+    Raises:
+        ValueError: If the observation is malformed, lists other dimensions,
+            has an option ID that is not text, or has no valid count.
+    """
+    try:
+        entries = observation["dimensions"]
+        found = tuple(entry["dimension_id"] for entry in entries)
+        key = tuple(entry["option_id"] for entry in entries)
+        count = observation.get("observation")
+    except (KeyError, TypeError) as error:
+        # Report a changed format as a bad response, so the CLI prints one line.
+        raise ValueError(f"Unexpected observation format: {error!r}") from error
+
+    if found != expected_dimensions:
+        raise ValueError(f"An observation has dimensions {found}, expected {expected_dimensions}.")
+    if not all(isinstance(option, str) for option in key):
+        raise ValueError(f"An observation has option IDs that are not text: {key!r}.")
+    # bool is a subclass of int, so True would otherwise pass as a count of 1.
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ValueError(f"Observation {key} has no valid count: {count!r}.")
+    return key
 
 
 def download_census(

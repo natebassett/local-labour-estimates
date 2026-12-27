@@ -5,6 +5,7 @@ hand-built table, so the tests are fast, repeatable and put no load on ONS.
 """
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,6 +25,8 @@ from local_labour_estimates.ingest.raw_store import metadata_path
 
 BASE = "https://api.beta.ons.gov.uk/v1/population-types"
 DIMENSION = "economic_activity_status_12a"
+# Marks a field to delete from a response, rather than set to a value.
+MISSING = object()
 
 
 # --- URL building ------------------------------------------------------------
@@ -144,6 +147,14 @@ class FakeCensusApi:
         return FakeResponse(self.content, self.status_code)
 
 
+def set_field(container: dict[str, Any], key: str, value: Any) -> None:
+    """Set ``container[key]`` to ``value``, or delete the key if ``value`` is ``MISSING``."""
+    if value is MISSING:
+        del container[key]
+    else:
+        container[key] = value
+
+
 def fetch(fake: FakeCensusApi) -> tuple[bytes, TableCounts]:
     """Fetch the test query's table from ``fake``."""
     return fetch_observations("UR", "ltla23", (DIMENSION,), session=fake)
@@ -197,20 +208,33 @@ def test_fetch_rejects_a_body_that_is_not_json() -> None:
         fetch(fake)
 
 
-@pytest.mark.parametrize("observations", [None, []], ids=["missing", "empty"])
-def test_fetch_rejects_a_response_without_observations(observations: list[Any] | None) -> None:
-    """A table with no observations has nothing to save."""
-    body = make_table()
-    body["observations"] = observations
+def test_fetch_rejects_json_that_is_not_an_object() -> None:
+    """A JSON list or value is not a Census response."""
+    fake = FakeCensusApi(b"[]")
 
-    with pytest.raises(ValueError, match="No observations"):
+    with pytest.raises(ValueError, match="Expected a JSON object"):
+        fetch(fake)
+
+
+@pytest.mark.parametrize(
+    "observations",
+    [MISSING, None, [], {"0": {}}],
+    ids=["missing", "null", "empty", "not-a-list"],
+)
+def test_fetch_rejects_a_response_without_an_observations_list(observations: Any) -> None:
+    """Without a non-empty list of observations there is nothing to save."""
+    body = make_table()
+    set_field(body, "observations", observations)
+
+    with pytest.raises(ValueError, match="No observations list"):
         fetch(FakeCensusApi.serving(body))
 
 
-def test_fetch_rejects_blocked_areas() -> None:
-    """Areas withheld for disclosure control would leave holes in the table."""
+@pytest.mark.parametrize("blocked_areas", [1, MISSING], ids=["one-blocked", "not-reported"])
+def test_fetch_rejects_blocked_or_unreported_areas(blocked_areas: Any) -> None:
+    """Blocked areas would leave holes, and an unreported count cannot be trusted."""
     body = make_table()
-    body["blocked_areas"] = 1
+    set_field(body, "blocked_areas", blocked_areas)
 
     with pytest.raises(ValueError, match="no blocked areas"):
         fetch(FakeCensusApi.serving(body))
@@ -267,7 +291,9 @@ def test_fetch_rejects_observations_for_other_dimensions() -> None:
     body = make_table()
     body["observations"][0]["dimensions"][1]["dimension_id"] = "sex"
 
-    with pytest.raises(ValueError, match="expected"):
+    with pytest.raises(
+        ValueError, match=re.escape("An observation has dimensions ('ltla23', 'sex')")
+    ):
         fetch(FakeCensusApi.serving(body))
 
 
@@ -277,6 +303,29 @@ def test_fetch_rejects_a_malformed_observation() -> None:
     del body["observations"][0]["dimensions"][0]["option_id"]
 
     with pytest.raises(ValueError, match="Unexpected observation format"):
+        fetch(FakeCensusApi.serving(body))
+
+
+def test_fetch_rejects_an_option_id_that_is_not_text() -> None:
+    """Option IDs are strings in the API, so anything else means the format changed."""
+    body = make_table()
+    body["observations"][0]["dimensions"][1]["option_id"] = 4
+
+    with pytest.raises(ValueError, match="not text"):
+        fetch(FakeCensusApi.serving(body))
+
+
+@pytest.mark.parametrize(
+    "count",
+    [None, "5", -1, 1.5, True, MISSING],
+    ids=["null", "text", "negative", "fraction", "bool", "missing"],
+)
+def test_fetch_rejects_an_observation_without_a_valid_count(count: Any) -> None:
+    """Each cell must hold a count of people: a whole number, zero or more."""
+    body = make_table()
+    set_field(body["observations"][0], "observation", count)
+
+    with pytest.raises(ValueError, match="no valid count"):
         fetch(FakeCensusApi.serving(body))
 
 
@@ -349,3 +398,17 @@ def test_download_saves_nothing_when_the_response_is_rejected(tmp_path: Path) ->
         download(tmp_path / "table.json", FakeCensusApi.serving(body))
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_rejected_refresh_keeps_the_previous_copy(tmp_path: Path) -> None:
+    """A refresh that fails its checks leaves the saved file and metadata as they were."""
+    data_path = tmp_path / "table.json"
+    download(data_path, FakeCensusApi.serving(make_table()))
+    saved = data_path.read_bytes(), metadata_path(data_path).read_bytes()
+    body = make_table()
+    body["blocked_areas"] = 2
+
+    with pytest.raises(ValueError):
+        download(data_path, FakeCensusApi.serving(body), refresh=True)
+
+    assert (data_path.read_bytes(), metadata_path(data_path).read_bytes()) == saved

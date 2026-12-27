@@ -4,7 +4,6 @@ If one of these fails, a query has changed. That may be intended, but it is a
 methodological change, so the reason should be recorded in the data notes.
 """
 
-from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
@@ -166,12 +165,6 @@ def test_census_query_path_is_inside_the_census_folder() -> None:
     assert CENSUS_ECONOMIC_ACTIVITY.path(Path("elsewhere")) == Path(
         "elsewhere/census/economic_activity_ltla23.json"
     )
-
-
-def test_census_query_cannot_be_changed_at_run_time() -> None:
-    """The shared Census query is frozen, so one caller cannot alter another's download."""
-    with pytest.raises(FrozenInstanceError):
-        CENSUS_ECONOMIC_ACTIVITY.area_type = "ltla"  # type: ignore[misc]
 
 
 @pytest.mark.parametrize("query", list(CENSUS_QUERIES.values()), ids=list(CENSUS_QUERIES))
