@@ -111,7 +111,7 @@ Written on 26 December.
 
 | # | Issue | Req | Priority | Estimate (h) | Created | Status | Closed | Actual (h) |
 |---|---|---|---|---|---|---|---|---|
-| #6 | Census 2021 client and economic activity by local authority | FR-04, FR-05 | Must | 4 | 15 Dec | Open | | |
+| #6 | Census 2021 client and economic activity by local authority | FR-04, FR-05 | Must | 4 | 15 Dec | Done | 27 Dec | 4 |
 | #12 | Load raw Nomis files into DuckDB staging tables | FR-06, NFR-01 | Must | 3 | 26 Dec | Open | | |
 | #13 | Build the analysis mart with one row per area and period | FR-06, FR-05, FR-09 | Must | 2.5 | 26 Dec | Open | | |
 | #14 | Add pandera data-quality checks to staging tables and the mart | FR-07, NFR-06 | Must | 2.5 | 26 Dec | Open | | |
@@ -154,3 +154,5 @@ Fill in on 1 January.
 | 26 Dec 2026 | #11 closed (actual hours estimated afterwards). |
 | 26 Dec 2026 | Sprint 2 review written; CI issue number corrected to #11. |
 | 26 Dec 2026 | Sprint 3 planned: #6 updated, #12 to #15 created. |
+| 27 Dec 2026 | #16 added mid-sprint; Census staging and columns moved into #13. |
+| 27 Dec 2026 | #6 closed (actual hours estimated afterwards). |
