@@ -13,9 +13,31 @@ Raw files live in `data/raw/`, which is git-ignored. Each raw file has a `.meta.
 | ONS model-based unemployment estimates | `lle download model-based` | Nomis `NM_127_1` | `nomis/model_based_unemployment.csv` | 5,600 | 26 Dec 2026 |
 | Census 2021 | `lle download census` | ONS Census 2021 API: `UR` × `ltla23` × `economic_activity_status_12a` | `census/economic_activity_ltla23.json` | 3,816 | 27 Dec 2026 |
 
-The exact query for each source, with the reason for every parameter, is in `src/local_labour_estimates/ingest/sources.py`. In each Nomis file the row count matches the `RECORD_COUNT` that Nomis reports, and there are no duplicate keys.
+The exact query for each source is in `src/local_labour_estimates/ingest/sources.py`, with the reason for every Nomis parameter beside it; the reasons for the Census query are in section 1.1. In each Nomis file the row count matches the `RECORD_COUNT` that Nomis reports, and there are no duplicate keys.
 
-The Census file is JSON from the [ONS API](https://developer.ons.gov.uk/createyourowndataset/), not a Nomis CSV. It counts all usual residents (`UR`) in each 2023 local authority (`ltla23`) by economic activity status (12 categories). Its rows are observations, one per area and category: 318 areas × 12 categories = 3,816, matching the `total_observations` the API reports, with no blocked areas. The download is refused if any area is blocked or any cell is missing.
+The Census file is JSON from the [ONS API](https://developer.ons.gov.uk/createyourowndataset/), not a Nomis CSV. It counts all usual residents (`UR`) in each 2023 local authority (`ltla23`) by economic activity status (12 categories). Its rows are observations, one per area and category: 318 areas × 12 categories = 3,816, matching the `total_observations` the API reports, with no blocked areas.
+
+### 1.1 Census 2021 query and API
+
+Checked against the live API and the ONS developer hub on 27 Dec 2026.
+
+Query choices (`CENSUS_ECONOMIC_ACTIVITY` in `sources.py`):
+
+- **Population `UR`:** all usual residents, the main Census population base. Economic activity applies from age 16; "Does not apply" holds the residents aged 15 and under (section 2.1).
+- **Areas `ltla23`:** 2023 lower tier local authorities, 318 areas (England 296, Wales 22), on the same April 2023 boundaries and codes as the Nomis queries (section 4). The older `ltla` area type (331 areas) has the boundaries from before the April 2023 reorganisations; for example, it still has Allerdale, now part of Cumberland.
+- **Variable `economic_activity_status_12a`:** the most detailed version of economic activity in the API. It counts the unemployed and keeps economically active full-time students separate, so the rate can be worked out with or without them. The coarser versions (`_4a`, `_7a`, `_10a`) group its categories, so they can be rebuilt by summing: for England and Wales the sums match the published coarser tables to within 3 people, the difference being perturbation (section 2.1). Its extra categories, such as self-employment, are candidate covariates.
+- **Not `activity_last_week`:** its 8-category version gives the same totals (1,675,185 unemployed in England and Wales, equal to 12a categories 4 and 6) but does not separate economically active full-time students. Its 3-category version only splits employed from not employed, which gives no unemployment rate.
+
+The ONS API:
+
+- **Endpoint:** `https://api.beta.ons.gov.uk/v1/population-types/<population type>/census-observations?area-type=<area type>&dimensions=<a,b>`. Only population types of type "microdata", such as `UR`, can be used ([create a custom dataset](https://developer.ons.gov.uk/createyourowndataset/)).
+- **One response holds the whole table,** with no paging. A query that would return too many rows is refused with status 403.
+- **Response:** a JSON object with `observations`, `total_observations`, `total_areas`, `areas_returned`, `blocked_areas` and `links`. Each observation lists one option per dimension, the area first (`dimension_id`, `option_id`, `option`), and its count in `observation`.
+- **Blocked areas:** ONS withholds a custom table for areas where it fails disclosure checks ([Protecting personal data in Census 2021 results](https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/methodologies/protectingpersonaldataincensus2021results)). `blocked_areas` appears to count them (section 10).
+- **Rate limits:** 120 requests per 10 seconds and 200 per minute. Beyond that the API returns 429 with a `Retry-After` header, and ignoring it can lead to a block of up to an hour ([rate limiting guide](https://developer.ons.gov.uk/bots/)). A download is a single request. The guide also asks for a named, versioned User-Agent with no personal details, which the client sends.
+- **Retirement:** the endpoint sent no `Deprecation` or `Sunset` headers, which ONS uses to announce that an endpoint will be retired ([retirement guide](https://developer.ons.gov.uk/retirement/)).
+
+The download is refused unless the table has no blocked areas, every area and observation the API reports, exactly one observation for each area and category, a whole count of zero or more in every cell, and the 12 expected categories. A category missing from every area would still form a complete grid, which is why the category count is checked.
 
 ## 2. Estimand
 

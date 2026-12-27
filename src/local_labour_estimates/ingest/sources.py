@@ -52,10 +52,6 @@ class NomisQuery:
 class CensusQuery:
     """One Census 2021 table from the ONS API, and where it is saved.
 
-    A Census table counts people for every combination of an area and the
-    categories of one or more variables, so it is chosen by population, area
-    type and variables rather than by a dataset ID.
-
     Attributes:
         name: Short identifier used on the command line, for example ``"census"``.
         population_type: Who is counted, for example ``"UR"`` (all usual residents).
@@ -63,7 +59,7 @@ class CensusQuery:
         dimensions: Variables to cross-tabulate, in order, for example
             ``("economic_activity_status_12a",)``.
         expected_categories: Number of categories each dimension must have,
-            by dimension ID, so a category missing from every area is caught.
+            by dimension ID.
         filename: Name of the raw JSON file inside ``<data dir>/census/``.
         description: One line saying what the file contains.
     """
@@ -214,25 +210,15 @@ NOMIS_QUERIES: Mapping[str, NomisQuery] = MappingProxyType(
     {query.name: query for query in (APS_UNEMPLOYMENT, CLAIMANT_COUNT, MODEL_BASED_UNEMPLOYMENT)}
 )
 
-# Census 2021: economic activity of usual residents, the benchmark for the
-# Census validation. England and Wales only, as Scotland held its census in
-# 2022. Checked against the live ONS API on 27 December 2026.
+# Census 2021 economic activity, the benchmark for the Census validation.
+# Choices and check dates: see data-notes section 1.1.
 CENSUS_ECONOMIC_ACTIVITY = CensusQuery(
     name="census",
-    # All usual residents, the main Census population base. Economic activity
-    # applies from age 16; the "Does not apply" category holds exactly the
-    # residents aged 15 and under (checked by cross-tabulating with age).
-    population_type="UR",
-    # 2023 lower tier local authorities: 318 areas (England 296, Wales 22), on
-    # the same April 2023 boundaries as the Nomis queries, so the codes match
-    # without re-mapping. "ltla" (331 areas) has the boundaries from before
-    # the April 2023 reorganisations.
+    population_type="UR",  # All usual residents.
+    # Same April 2023 boundaries as the Nomis queries, so the codes match.
     area_type="ltla23",
-    # Economic activity status, 12 categories. It counts the unemployed and
-    # keeps economically active full-time students separate, so the rate can
-    # be worked out with or without them. "activity_last_week" gives the same
-    # totals without the student split, and its 3-category version only
-    # splits employed from not employed, which gives no unemployment rate.
+    # 12a is the most detailed version, so 4a, 7a and 10a can be rebuilt by
+    # summing, and its extra categories are candidate covariates.
     dimensions=("economic_activity_status_12a",),
     expected_categories=MappingProxyType({"economic_activity_status_12a": 12}),
     filename="economic_activity_ltla23.json",

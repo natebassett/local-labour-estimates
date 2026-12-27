@@ -1,32 +1,7 @@
-"""Download Census 2021 tables from the ONS API as JSON.
+"""Download Census 2021 tables from the ONS API and save the JSON unchanged.
 
-Census 2021 counts for England and Wales come from the ONS API's "create a
-custom dataset" endpoint, which cross-tabulates a population by area and by
-one or more variables. The response is saved exactly as received; reading and
-reshaping it happen later in the pipeline.
-
-Facts from the ONS developer hub, checked 27 December 2026:
-
-- Tables are at ``/population-types/<population type>/census-observations``,
-  with an ``area-type`` and a comma-separated list of ``dimensions``. Only
-  population types of type "microdata", such as ``UR``, can be used
-  (https://developer.ons.gov.uk/createyourowndataset/).
-- The API allows 120 requests per 10 seconds and 200 per minute. Beyond that
-  it answers 429 Too Many Requests with a Retry-After header
-  (https://developer.ons.gov.uk/bots/). A download here is a single request.
-- ONS withholds a custom table for areas where it fails disclosure checks
-  ("Protecting personal data in Census 2021 results", ONS, 2023):
-  https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/methodologies/protectingpersonaldataincensus2021results
-
-Facts from the live API, checked the same day:
-
-- One response holds the whole table, with no paging. A query that would
-  return too many rows is refused with 403, not split into pages.
-- The response is a JSON object with ``observations`` and the counts
-  ``total_observations``, ``total_areas``, ``areas_returned`` and
-  ``blocked_areas``. ``blocked_areas`` appears to count the withheld areas.
-- Each observation lists one option per dimension, the area first, followed
-  by the count of people.
+A table is refused unless it is complete, so a gap is never read as a zero
+later. API facts and check dates are in data-notes section 1.1.
 """
 
 from __future__ import annotations
@@ -53,20 +28,15 @@ logger = logging.getLogger(__name__)
 
 CENSUS_API_URL = "https://api.beta.ons.gov.uk/v1"
 
-# Identifiers are checked before they go into a URL, so a typo fails here with
-# a clear message rather than as an unexplained API error.
-# Microdata population types are upper case, for example "UR" or "UR_HH".
-_POPULATION_TYPE_PATTERN = re.compile(r"[A-Z]+(?:_[A-Z]+)*")
-# Area types are lower case letters and digits, for example "ltla23" or "ctry".
-_AREA_TYPE_PATTERN = re.compile(r"[a-z][a-z0-9]*")
-# Dimensions are lower case words joined by single underscores, for example
-# "economic_activity_status_12a".
-_DIMENSION_PATTERN = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
+# Identifier formats, checked before they go into a URL so a typo fails clearly.
+_POPULATION_TYPE_PATTERN = re.compile(r"[A-Z]+(?:_[A-Z]+)*")  # "UR", "UR_HH"
+_AREA_TYPE_PATTERN = re.compile(r"[a-z][a-z0-9]*")  # "ltla23", "ctry"
+_DIMENSION_PATTERN = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")  # "sex", "resident_age_3a"
 
 
 @dataclass(frozen=True)
 class TableCounts:
-    """The size of a downloaded Census table, recorded in its metadata.
+    """Size of a downloaded Census table, recorded in its metadata.
 
     Attributes:
         observations: Number of observations (cells) in the table.
@@ -81,12 +51,9 @@ class TableCounts:
 
 
 def build_observations_url(population_type: str, area_type: str, dimensions: Sequence[str]) -> str:
-    """Build the URL for one Census 2021 table.
+    """Build the URL for one Census 2021 table covering every area of the area type.
 
-    Every query covers the whole area type; filtering to particular areas is
-    not needed here, so it is not supported. Dimensions keep the order given,
-    because each observation lists them in that order. The same arguments
-    always give the same URL, which keeps saved metadata comparable.
+    Dimensions keep the order given, because observations list them in that order.
 
     Args:
         population_type: Who is counted, for example ``"UR"``.
@@ -98,11 +65,10 @@ def build_observations_url(population_type: str, area_type: str, dimensions: Seq
         The full request URL.
 
     Raises:
-        TypeError: If ``dimensions`` is a single string rather than a
-            sequence of names, a slip that is easy to make with a
-            one-item tuple.
-        ValueError: If an identifier is malformed, no dimension is given, or
-            a dimension is given twice.
+        TypeError: If ``dimensions`` is one string, such as a one-item tuple
+            missing its comma.
+        ValueError: If an identifier is malformed, or dimensions are empty or
+            repeated.
     """
     if not _POPULATION_TYPE_PATTERN.fullmatch(population_type):
         raise ValueError(
@@ -123,8 +89,7 @@ def build_observations_url(population_type: str, area_type: str, dimensions: Seq
     if len(set(dimensions)) != len(dimensions):
         raise ValueError(f"Each dimension can be given only once, got {list(dimensions)}.")
 
-    # Keep commas unescaped: the API takes a comma-separated list, and it is
-    # easier to read in saved metadata.
+    # Commas stay unescaped: the API takes a comma-separated list.
     query = urlencode({"area-type": area_type, "dimensions": ",".join(dimensions)}, safe=",")
     return f"{CENSUS_API_URL}/population-types/{population_type}/census-observations?{query}"
 
@@ -139,10 +104,6 @@ def fetch_observations(
 ) -> tuple[bytes, TableCounts]:
     """Download one Census 2021 table and check that it is complete.
 
-    A table is only usable if every area has a count for every category. A
-    missing cell would later be mistaken for a real zero, or would drop an
-    area silently, so an incomplete response is refused rather than saved.
-
     Args:
         population_type: Who is counted, for example ``"UR"``.
         area_type: Which areas, for example ``"ltla23"``.
@@ -156,18 +117,16 @@ def fetch_observations(
 
     Raises:
         requests.HTTPError: If the API returns an error status, such as 429
-            when the rate limit is exceeded.
-        ValueError: If the response is not a JSON object, has no observations,
-            has blocked areas, is missing areas or observations, or is not a
-            complete grid of areas and categories with a valid count in each,
-            or its categories differ from ``expected_categories``.
+            for too many requests.
+        ValueError: If the response is not a JSON object, has blocked or
+            missing areas, missing observations, an incomplete grid, an
+            invalid count, or categories that differ from ``expected_categories``.
     """
     url = build_observations_url(population_type, area_type, dimensions)
     response = session.get(url, timeout=REQUEST_TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
     response.raise_for_status()
 
-    # A body that is not JSON raises json.JSONDecodeError, a kind of
-    # ValueError, so it fails like any other bad response.
+    # A body that is not JSON raises json.JSONDecodeError, which is a ValueError.
     body = json.loads(response.content)
     if not isinstance(body, dict):
         raise ValueError(f"Expected a JSON object from {url}, got {type(body).__name__}")
@@ -175,12 +134,10 @@ def fetch_observations(
     if not isinstance(observations, list) or not observations:
         raise ValueError(f"No observations list in the response from {url}")
 
-    # .get() rather than [], so a missing count fails the check below with a
-    # clear message instead of a KeyError.
+    # .get() so a missing field fails a check below instead of raising KeyError.
     total_areas = body.get("total_areas")
     if body.get("blocked_areas") != 0:
-        # Blocked areas are withheld for disclosure control, so the table
-        # would have holes where those areas should be.
+        # Blocked areas are withheld for disclosure control and would leave holes.
         raise ValueError(f"Expected no blocked areas, got {body.get('blocked_areas')!r} from {url}")
     if body.get("areas_returned") != total_areas:
         raise ValueError(
@@ -217,8 +174,8 @@ def _count_complete_grid(
 ) -> TableCounts:
     """Check that the observations form a complete grid, and measure it.
 
-    Complete means exactly one observation for every combination of the
-    options seen in each dimension, for example 318 areas x 12 categories.
+    Complete means one observation for every combination of the options seen,
+    for example 318 areas x 12 categories.
 
     Args:
         observations: The ``observations`` list from the response.
@@ -238,7 +195,7 @@ def _count_complete_grid(
     sizes = [len({key[position] for key in keys}) for position in range(len(expected_dimensions))]
     expected = math.prod(sizes)
     distinct = len(set(keys))
-    # Checking the distinct count too catches a missing cell hidden by a repeated one.
+    # The distinct count catches a missing cell hidden by a repeated one.
     if len(keys) != expected or distinct != expected:
         raise ValueError(
             f"Expected one observation for each of the {expected} combinations "

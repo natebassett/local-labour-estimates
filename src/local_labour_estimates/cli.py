@@ -107,8 +107,7 @@ def _download(source: str, *, data_dir: Path, refresh: bool) -> int:
         0 on success, 1 if the download failed.
     """
     try:
-        # Each registry has its own client. argparse has already checked that
-        # the name is registered, and no name is in both registries.
+        # argparse has already checked the name, and no name is in both registries.
         if source in CENSUS_QUERIES:
             census_query = CENSUS_QUERIES[source]
             path = census_query.path(data_dir)

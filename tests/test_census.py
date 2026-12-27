@@ -1,7 +1,6 @@
 """Tests for the Census 2021 client.
 
-None of these tests call the real ONS API: a fake session returns a small,
-hand-built table, so the tests are fast, repeatable and put no load on ONS.
+None of these call the real ONS API: a fake session serves a small hand-built table.
 """
 
 import json
